@@ -1,0 +1,49 @@
+bi0SpaCE SCES - data flow (Deliverable D3.3)
+Plain-text version of Figure 2; see the README section "How SCES works".
+
+Legend:  (pilot-specific)   (simulator-specific)   (generic)   [external / not shipped]
+
+
+   BATCH DIGITAL TWIN                                    (integration planned, not yet implemented)
+   - supplies the per-batch description                 - receives the indicators in return
+          |                                                        ^
+          |  per-batch description                                 |  indicators returned
+          v                                                        |
+   JSON INSTANCE  ------------------------------------------------>+
+   one per batch; conforms to one of three schema variants
+   (schema_aspen.json / schema_comsol.json / schema_data.json)
+          |
+          v
+   CONNECTOR                                             (simulator-specific; one per tool, reused across pilots)
+     - Aspen Plus   -> opens the model over a live COM connection      [Windows + Aspen Plus]
+     - COMSOL       -> runs comsolbatch, reads the exported CSV        [no LiveLink]
+     - data-driven  -> loads the measured batch data, sums the columns
+     returns raw values (no unit conversion, no normalisation)
+          |
+          v
+   STANDARDISED INVENTORY                               (generic - the common interface)
+   named flows + direction (input / output / internal) + production basis
+          |
+          v
+   PILOT LCI MODEL  (LCI_model_<pilot>)                 (pilot-specific)
+     - unit conversion and normalisation to the functional unit
+     - links each foreground flow to a background dataset  <----  ecoinvent  [user-provided, not shipped]
+     - prepares the raw quantities for the circularity indicators
+          |
+          v
+   ASSESSMENT ENGINE  (LCA_compute.py)                  (generic - identical for every pilot)
+     - writes the foreground to Brightway2
+     - LCIA with EF 3.1  -> 16 environmental impact categories
+     - ISO 59020 formulas -> the applicable circularity indicators
+          |
+          v
+   RESULTS  (per batch)
+   JSON + Excel, with a FAIR metadata header
+          |
+          +--> returned to the Batch Digital Twin   ( -> DPP, outside the SCES component )
+
+
+Two run modes (told apart by the instance):
+
+   single batch          one instance                 -> one result        (the DPP reporting mode)
+   design-space sweep    instance with a design_space -> one result/point  (feeds Task 3.4, OptiUncertainty)

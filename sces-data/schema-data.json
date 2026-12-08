@@ -1,0 +1,439 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://biospace.eu/sces/schema_data.json",
+  "title": "SCES data-driven pilot configuration",
+  "description": "General JSON schema for a data-driven (measured, non-simulated) pilot in the bi0SpaCE SCES component (Deliverable D3.3), e.g. beverage pilot. A pilot fills ONE instance; the generic SCES_Data_Connector reads it, loads the measured batch data, and — per the chosen data.mode — sums each flow's columns (per row for 'per_batch', across all rows for 'aggregate') and hands the RAW sums plus the production basis ('__basis__') to the pilot's Brightway2 LCA script, which divides by the basis to normalise per functional unit. 'per_batch' => one inventory (and one LCA/CE result) per row; 'aggregate' => one inventory from the totals. The connector itself does NO division. The LCA MODEL itself (ecoinvent datasets, equipment amortisation, CE maths) lives in that pilot script, NOT in this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pilot",
+    "run",
+    "lca_script",
+    "data",
+    "flows",
+    "ce_indicators"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Version of THIS schema the instance was written against.",
+      "examples": [
+        "1.0"
+      ]
+    },
+    "pilot": {
+      "type": "string",
+      "description": "Pilot / company name.",
+      "examples": [
+        "beverage pilot"
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Optional: who filled this instance and from what data (traceability for the DPP).",
+      "additionalProperties": false,
+      "properties": {
+        "filled_by": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "data_source": {
+          "type": "string"
+        }
+      }
+    },
+    "fair": {
+      "type": "object",
+      "description": "Optional FAIR publication settings for the result dataset (bi0SpaCE DMP D1.5 section 2.5). Overrides the LCA_compute defaults. 'access' should reflect the pilot's data sensitivity: research/technical data -> 'open'; end-user / commercial data -> 'restricted' or 'metadata-only'. Confirm per pilot before deposit.",
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "type": "string",
+          "enum": [
+            "open",
+            "restricted",
+            "metadata-only"
+          ],
+          "description": "Zenodo access mode for the deposited result dataset."
+        },
+        "data_type": {
+          "type": "string",
+          "enum": [
+            "raw",
+            "processed",
+            "simulation",
+            "model-output"
+          ],
+          "description": "D1.5 controlled vocabulary for the dataset type (LCA results = 'model-output')."
+        },
+        "license": {
+          "type": "string",
+          "description": "Data licence for the output dataset; open datasets default to CC-BY-4.0.",
+          "examples": [
+            "CC-BY-4.0"
+          ]
+        },
+        "dataset_version": {
+          "type": "string",
+          "examples": [
+            "v1.0"
+          ]
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Extra domain keywords, added to the mandatory 'bi0SpaCE' keyword.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tool_reference": {
+          "type": "string",
+          "description": "Reference/DOI of the SCES dataset on Zenodo."
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "description": "LCA run settings: Brightway project, background database, impact method, and the pilot LCI model to use.",
+      "additionalProperties": false,
+      "required": [
+        "project",
+        "ecoinvent_version",
+        "system_model",
+        "lcia_method",
+        "lci_model"
+      ],
+      "properties": {
+        "project": {
+          "type": "string",
+          "description": "Brightway2 project name."
+        },
+        "ecoinvent_version": {
+          "type": "string",
+          "description": "ecoinvent version, e.g. '3.5'.",
+          "examples": [
+            "3.5"
+          ]
+        },
+        "system_model": {
+          "type": "string",
+          "enum": [
+            "cutoff",
+            "cutoffV2",
+            "APOS",
+            "consequential"
+          ],
+          "description": "ecoinvent system model (split out so the exact background is unambiguous)."
+        },
+        "lcia_method": {
+          "type": "string",
+          "description": "LCIA method family. SCES default is 'EF v3.1' (16 PEF categories). 'ReCiPe' is also supported -> 'ReCiPe 2016 v1.03, midpoint (H)' by default (MIDPOINT only, to stay comparable with the EF/PEF anchor); spell the perspective (H/I/E) and 'no LT' variant in the string to change it. Endpoint is not supported.",
+          "examples": [
+            "EF v3.1",
+            "ReCiPe 2016 v1.03, midpoint (H)"
+          ]
+        },
+        "lci_model": {
+          "type": "string",
+          "description": "Module name of the pilot-specific LCI model that the generic LCA_compute imports and calls build() on (e.g. the pilot's ecoinvent datasets and CE maths live there).",
+          "examples": [
+            "LCI_model_beverage"
+          ]
+        },
+        "electricity_mix": {
+          "type": "object",
+          "description": "OPTIONAL foreground electricity mix for a pilot whose LCI model builds a custom grid mix in a scenario (e.g. the beverage pilot's hot-water pilot-tenant mix). Shares are fractions; the DK grid is the remainder (1 - wind - pv). When omitted, the pilot LCI model uses its own default. Keep the real shares in the pilot's private instance; the published/example instance carries a generic mix.",
+          "additionalProperties": false,
+          "properties": {
+            "wind": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pv": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      }
+    },
+    "lca_script": {
+      "type": "object",
+      "description": "The script the connector calls after deriving the inventory. With the split LCI/LCA design this is the generic LCA_compute.py; the pilot-specific model is named in run.lci_model.",
+      "additionalProperties": false,
+      "required": [
+        "file"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Path/name of the script the connector calls (the generic compute).",
+          "examples": [
+            "LCA_compute.py"
+          ]
+        },
+        "entry_function": {
+          "type": "string",
+          "description": "Optional function to call in that script (default: 'run')."
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "description": "Where the measured batch data comes from, which column is the production volume, and whether results are produced per batch row or aggregated.",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "production",
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "per_batch",
+            "aggregate"
+          ],
+          "default": "per_batch",
+          "description": "'per_batch' = one inventory and one LCA/CE result per data row (that row's summed flows + the row's production as the basis) — the SCES one-result-per-batch model. 'aggregate' = one inventory from all rows' summed flows + total production as the basis => one representative result (e.g. an annual EPD figure). The LCA script divides by the basis."
+        },
+        "source": {
+          "type": "object",
+          "description": "The accumulated data: either a file the pilot sends (file) OR records embedded directly (records). Give at least one.",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "Path to the batch-data file (.csv / .xlsx). Each row = one batch (or a period, e.g. a month, treated as a batch)."
+            },
+            "sheet": {
+              "type": "string",
+              "description": "Sheet name if the file is an .xlsx (optional)."
+            },
+            "records": {
+              "type": "array",
+              "description": "Batch records embedded directly instead of a file; each object is one batch/period (column name -> value).",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "production": {
+          "type": "object",
+          "description": "The production basis passed to the LCA script as '__basis__'; the LCA script divides every flow by it (per row for per_batch, in total for aggregate) to normalise per functional unit. Give EITHER 'column' (read the basis per row from the data) OR 'value' (a constant basis applied to every batch, e.g. a fixed batch size). Exactly one of the two.",
+          "additionalProperties": false,
+          "required": [
+            "unit",
+            "direction"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "column"
+              ]
+            },
+            {
+              "required": [
+                "value"
+              ]
+            }
+          ],
+          "properties": {
+            "column": {
+              "type": "string",
+              "description": "Data column holding the production basis, one value per row.",
+              "examples": [
+                "production_volume"
+              ]
+            },
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Constant production basis applied to EVERY batch (use instead of 'column' when the basis is fixed and not a data column, e.g. a constant batch mass). For 'aggregate' mode the total basis is value x number of rows.",
+              "examples": [
+                30
+              ]
+            },
+            "unit": {
+              "type": "string",
+              "examples": [
+                "litre"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "output"
+              ],
+              "description": "The production basis is the reference product leaving the system, so it is always 'output'. Included for symmetry with the Aspen '__basis__' node (which carries a direction like every other aspen_node)."
+            }
+          }
+        },
+        "batch_time": {
+          "type": "object",
+          "description": "Optional per-row batch timestamps from the Batch DT. When present, the connector reads these two columns for EACH data row and derives the batch month (UTC month of the start) and the duration (stop - start, in hours) — the data-driven equivalent of the Aspen batch block. The duration is injected into that row's inventory as 'batch_duration_h' for LCI models that need it; the month is carried as batch metadata. Omit it for simulation-fed pilots whose duration is a model-output column (e.g. the bioplastic pilot's 'Production Time').",
+          "additionalProperties": false,
+          "required": [
+            "start_column",
+            "stop_column"
+          ],
+          "properties": {
+            "start_column": {
+              "type": "string",
+              "description": "Data column holding each batch's start timestamp (ISO-8601 UTC)."
+            },
+            "stop_column": {
+              "type": "string",
+              "description": "Data column holding each batch's stop timestamp (ISO-8601 UTC)."
+            }
+          }
+        }
+      }
+    },
+    "flows": {
+      "type": "array",
+      "description": "Inventory flows read from the data. For each flow the connector sums its columns (per row for per_batch, across all rows for aggregate) and hands over the RAW sum; the LCA script divides by the production basis to get the per-functional-unit value. Several columns can feed one flow.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "flow",
+          "columns",
+          "unit",
+          "kind",
+          "direction"
+        ],
+        "properties": {
+          "flow": {
+            "type": "string",
+            "description": "Inventory flow name the pilot LCA script expects.",
+            "examples": [
+              "electricity"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "input",
+              "output",
+              "internal"
+            ],
+            "description": "Flow direction relative to the system boundary: 'input' = ENTERS the system (resources, water, energy, materials, chemicals); 'output' = LEAVES it (emissions, waste, effluent); 'internal' = stays WITHIN the boundary (energy recovery / inter-stage transfers) and is excluded from the CE in/out totals. Documentation + the basis for CE in/out classification; the LCI model still decides placement. The production basis is NOT a flow here -- it lives in data.production -- and is always the product (an output)."
+          },
+          "semanticId": {
+            "type": "string",
+            "description": "OPTIONAL. AAS semanticId linking this flow to the controlled vocabulary / ontology (SSF, per WP5/T5.5). It is an ExternalReference/GlobalReference value: an IRI (e.g. 'https://.../ontology#ElectricalEnergy') or an IRDI (e.g. ECLASS '0173-1#02-BAA120#008'). Left empty until SSF/Fraunhofer assign the per-property terms; the format may be tightened to a pattern once their vocabulary is fixed."
+          },
+          "columns": {
+            "type": "array",
+            "description": "Data column(s) feeding this flow; multiple are summed per record before deriving the intensity.",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "examples": [
+              [
+                "energy_HPP",
+                "energy_centrifuge",
+                "energy_bottling",
+                "energy_aux"
+              ]
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "examples": [
+              "kWh",
+              "m3",
+              "kg"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "energy",
+              "water",
+              "material",
+              "waste",
+              "emission"
+            ]
+          },
+          "renewable": {
+            "type": "boolean",
+            "description": "Optional: flag an energy flow as renewable (for P_REN)."
+          }
+        }
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "description": "OPTIONAL. NAMES of the background scenarios to run (e.g. electricity mixes). Each name is DEFINED in the pilot LCA script (which ecoinvent activities, at what shares) — only the selection of which to run lives here, never the ecoinvent datasets. The connector runs one result per listed scenario. Absent => one result on the base background.",
+      "items": {
+        "type": "string"
+      },
+      "examples": [
+        [
+          "Spain_grid",
+          "symbiosis_tenant"
+        ]
+      ]
+    },
+    "ce_indicators": {
+      "type": "array",
+      "description": "Circular-economy indicators (ISO 59020:2024) to compute, and whether each applies to this pilot. The enum is the full ISO 59020 CORE set (normative Annex A / Table 3, 13 indicators) plus the two Annex-B additional process-level indicators used in bi0SpaCE (D3.2 Table 14). Resource inflows: %REUI (A.2.2), %RECI (A.2.3), %RENI (A.2.4). Resource outflows: LT_IND (A.3.2 avg lifetime vs industry), %REUO (A.3.3), %RECO (A.3.4), %RENO (A.3.5). Energy: P_REN (A.4.2). Water: %WCS (A.5.2 water from circular sources), %WDQ (A.5.3 water discharged meeting quality), R_WRR (A.5.4 water reuse ratio). Economic: MP (A.6.2 material productivity), RII (A.6.3 resource intensity index). Additional (Annex B): I_EI (energy intensity), I_WI (water intensity). A pilot sets applicable:true only for the ones it actually computes; under the pilots' cradle-to-gate boundary the resource-outflow indicators, %REUI, the economic indicators and A.3.2 lifetime are out of scope and left applicable:false.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "applicable"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "%REUI",
+              "%RECI",
+              "%RENI",
+              "LT_IND",
+              "%REUO",
+              "%RECO",
+              "%RENO",
+              "P_REN",
+              "%WCS",
+              "%WDQ",
+              "R_WRR",
+              "MP",
+              "RII",
+              "I_EI",
+              "I_WI"
+            ]
+          },
+          "applicable": {
+            "type": "boolean"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "description": "Optional indicator parameters, e.g. {\"v_used_m3_per_t\": 12.3} for R_WRR or {\"grid_renewable_frac\": 0.8} for P_REN.",
+            "additionalProperties": true
+          }
+        }
+      }
+    }
+  }
+}

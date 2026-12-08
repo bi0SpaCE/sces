@@ -1,0 +1,13 @@
+# SCES — Python packages (bi0SpaCE D3.3)
+# Tested in the conda environment "bw2_env", Python 3.10.19.
+# See SOFTWARE_VERSIONS.md for the full tested environment, the process
+# simulators (Aspen Plus, COMSOL) and the background database (ecoinvent).
+
+brightway2==2.4.7         # LCA engine (pulls bw2data, bw2io, numpy, scipy)
+bw2calc==1.8.2            # LCIA calculation
+jsonschema==4.25.0        # mandatory instance validation
+openpyxl==3.1.5           # Excel output
+pandas==2.3.3             # optional: CSV fallback output
+
+# Aspen connector only (Windows + Aspen Plus): COM automation
+pywin32==311; sys_platform == "win32"

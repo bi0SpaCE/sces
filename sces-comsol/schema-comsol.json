@@ -1,0 +1,676 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://biospace.eu/sces/schema_comsol.json",
+  "title": "SCES COMSOL pilot configuration",
+  "description": "General JSON schema for a COMSOL-based pilot in the bi0SpaCE SCES component (Deliverable D3.3) — e.g. bioplastic pilot. The twin of schema_aspen.json: a pilot fills ONE instance; the generic SCES_COMSOL_Connector reads it to run the COMSOL model, extract the outputs, and hand them to the generic LCA_compute, which imports the pilot LCI model (run.lci_model), builds the inventory and runs the LCIA + CE. COMSOL is driven in BATCH mode (comsolbatch.exe, NO LiveLink): the connector sets the model parameters on the command line, COMSOL writes a CSV, the connector reads the requested columns. The LCA MODEL itself (foreground system, ecoinvent datasets, functional unit, transport) lives in the pilot LCI model, NOT in this file. The ONLY structural differences vs schema_aspen.json are: aspen_model_file -> comsol_model_file + comsol_run (how comsolbatch is called); aspen_inputs -> comsol_inputs (model parameters passed via -pname/-plist); aspen_nodes -> comsol_outputs (read from the exported CSV by column).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pilot",
+    "run",
+    "comsol_model_file",
+    "comsol_run",
+    "lca_script",
+    "comsol_inputs",
+    "comsol_outputs",
+    "ce_indicators"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Version of THIS schema the instance was written against.",
+      "examples": [
+        "1.0"
+      ]
+    },
+    "pilot": {
+      "type": "string",
+      "description": "Pilot / company name.",
+      "examples": [
+        "bioplastic pilot"
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Optional: who filled this instance and from what data (traceability for the DPP).",
+      "additionalProperties": false,
+      "properties": {
+        "filled_by": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "data_source": {
+          "type": "string"
+        }
+      }
+    },
+    "fair": {
+      "type": "object",
+      "description": "Optional FAIR publication settings for the result dataset (bi0SpaCE DMP D1.5 section 2.5). Overrides the LCA_compute defaults. 'access' should reflect the pilot's data sensitivity: research/technical data -> 'open'; end-user / commercial data -> 'restricted' or 'metadata-only'. Confirm per pilot before deposit.",
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "type": "string",
+          "enum": [
+            "open",
+            "restricted",
+            "metadata-only"
+          ],
+          "description": "Zenodo access mode for the deposited result dataset."
+        },
+        "data_type": {
+          "type": "string",
+          "enum": [
+            "raw",
+            "processed",
+            "simulation",
+            "model-output"
+          ],
+          "description": "D1.5 controlled vocabulary for the dataset type (LCA results = 'model-output')."
+        },
+        "license": {
+          "type": "string",
+          "description": "Data licence for the output dataset; open datasets default to CC-BY-4.0.",
+          "examples": [
+            "CC-BY-4.0"
+          ]
+        },
+        "dataset_version": {
+          "type": "string",
+          "examples": [
+            "v1.0"
+          ]
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Extra domain keywords, added to the mandatory 'bi0SpaCE' keyword.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tool_reference": {
+          "type": "string",
+          "description": "Reference/DOI of the SCES dataset on Zenodo."
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "description": "LCA run settings: Brightway project, background database, impact method, and the pilot LCI model to use. Identical to the Aspen schema.",
+      "additionalProperties": false,
+      "required": [
+        "project",
+        "ecoinvent_version",
+        "system_model",
+        "lcia_method",
+        "lci_model"
+      ],
+      "properties": {
+        "project": {
+          "type": "string",
+          "description": "Brightway2 project name."
+        },
+        "ecoinvent_version": {
+          "type": "string",
+          "description": "ecoinvent version, e.g. '3.5'.",
+          "examples": [
+            "3.5"
+          ]
+        },
+        "system_model": {
+          "type": "string",
+          "enum": [
+            "cutoff",
+            "cutoffV2",
+            "APOS",
+            "consequential"
+          ],
+          "description": "ecoinvent system model (split out so the exact background is unambiguous)."
+        },
+        "lcia_method": {
+          "type": "string",
+          "description": "LCIA method family. SCES default is 'EF v3.1' (16 PEF categories). 'ReCiPe' is also supported -> 'ReCiPe 2016 v1.03, midpoint (H)' by default (MIDPOINT only, to stay comparable with the EF/PEF anchor). Endpoint is not supported.",
+          "examples": [
+            "EF v3.1",
+            "ReCiPe 2016 v1.03, midpoint (H)"
+          ]
+        },
+        "lci_model": {
+          "type": "string",
+          "description": "Module name of the pilot-specific LCI model that the generic LCA_compute imports and calls build() on (the pilot's ecoinvent datasets, functional unit and CE maths live there).",
+          "examples": [
+            "LCI_model_bioplastic"
+          ]
+        },
+        "electricity_mix": {
+          "type": "object",
+          "description": "OPTIONAL foreground electricity mix for a pilot whose LCI model builds a custom grid mix. Shares are fractions; grid is the remainder (1 - wind - pv). Not used by bioplastic pilot (single Swiss grid dataset); present for consistency with the Aspen and data schemas. Keep real shares in the pilot's private instance.",
+          "additionalProperties": false,
+          "properties": {
+            "wind": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pv": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      }
+    },
+    "comsol_model_file": {
+      "type": "string",
+      "description": "Absolute path to the COMSOL .mph model file (the '-inputfile' passed to comsolbatch)."
+    },
+    "comsol_run": {
+      "type": "object",
+      "description": "How the connector calls COMSOL in BATCH mode (no LiveLink), mirroring the manual comsolbatch command: comsolbatch.exe -inputfile <model> -job <job> -pname <names> -plist \"<values>\" -nosave -batchlog <log>. The connector builds -pname / -plist from comsol_inputs. These paths are machine-specific (set on the pilot's / Rami's machine).",
+      "additionalProperties": false,
+      "required": [
+        "exe",
+        "job",
+        "result_csv"
+      ],
+      "properties": {
+        "exe": {
+          "type": "string",
+          "description": "Absolute path to comsolbatch.exe.",
+          "examples": [
+            "C:\\Program Files\\COMSOL\\COMSOL64\\Multiphysics\\bin\\win64\\comsolbatch.exe"
+          ]
+        },
+        "job": {
+          "type": "string",
+          "description": "The batch job tag defined in the COMSOL model (shown next to 'Batch' in COMSOL).",
+          "examples": [
+            "b1"
+          ]
+        },
+        "result_csv": {
+          "type": "string",
+          "description": "Absolute path of the CSV the COMSOL model EXPORTS after a run (the model's Export/Data node writes here). The connector reads this file after each run."
+        },
+        "extra_args": {
+          "type": "array",
+          "description": "Optional extra comsolbatch flags appended verbatim (e.g. '-nosave'). '-inputfile', '-job', '-pname', '-plist' and '-batchlog' are built by the connector and must NOT be listed here.",
+          "items": {
+            "type": "string"
+          },
+          "examples": [
+            [
+              "-nosave"
+            ]
+          ]
+        },
+        "timeout_s": {
+          "type": "number",
+          "description": "Optional per-run wall-clock timeout in seconds; a run exceeding it is treated as a failed point (the sweep continues)."
+        }
+      }
+    },
+    "lca_script": {
+      "type": "object",
+      "description": "The script the connector calls after extraction. With the split LCI/LCA design this is the generic LCA_compute.py; the pilot-specific model is named in run.lci_model.",
+      "additionalProperties": false,
+      "required": [
+        "file"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Path/name of the script the connector calls (the generic compute).",
+          "examples": [
+            "LCA_compute.py"
+          ]
+        },
+        "entry_function": {
+          "type": "string",
+          "description": "Optional function to call in that script (default: 'run')."
+        }
+      }
+    },
+    "comsol_inputs": {
+      "type": "array",
+      "description": "The COMSOL model PARAMETERS the connector sets before each run, passed on the command line as -pname <comsol_param,...> -plist \"<value>[<unit>],...\". Each value is formatted as value[unit] exactly as COMSOL expects (e.g. 150[RPM], 0[K]). On a design-space sweep these values are the baseline/default; the swept point overrides them.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "comsol_param",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Friendly name / handle (used by design_space).",
+            "examples": [
+              "speed",
+              "DT_heat"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "OPTIONAL pretty column header for the sweep output (falls back to name, or 'name (unit)').",
+            "examples": [
+              "Screw Speed (RPM)",
+              "Heater Temperature Offset (K)"
+            ]
+          },
+          "comsol_param": {
+            "type": "string",
+            "description": "The exact COMSOL global-parameter name passed to -pname.",
+            "examples": [
+              "speed",
+              "DT_heat"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "description": "Baseline numeric value."
+          },
+          "unit": {
+            "type": "string",
+            "description": "COMSOL unit token placed in brackets in -plist, i.e. value[unit]. Empty for a dimensionless parameter.",
+            "examples": [
+              "RPM",
+              "K"
+            ]
+          },
+          "min": {
+            "type": "number",
+            "description": "Optional lower bound; the connector rejects a value below it."
+          },
+          "max": {
+            "type": "number",
+            "description": "Optional upper bound; the connector rejects a value above it."
+          },
+          "allowed": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Optional explicit list of allowed values."
+          }
+        }
+      }
+    },
+    "comsol_outputs": {
+      "type": "array",
+      "description": "Outputs the connector reads from the EXPORTED CSV (comsol_run.result_csv) after each run and hands to the pilot LCI model as RAW values. COMSOL's batch CSV has no reliable header, so each output is read by 1-based COLUMN INDEX (the order the model's Export node writes). Several entries may share a 'flow' (summed). The production basis is the reserved flow '__basis__'. ALL per-functional-unit normalisation and unit conversion happen in the pilot LCI model, NOT here. NOTE for bioplastic pilot: the specific energies (Emech, Eheat) are already per-kg (kWh/kg) — the LCI model multiplies by the functional unit mass; the connector only reads them raw.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "flow",
+          "direction"
+        ],
+        "properties": {
+          "flow": {
+            "type": "string",
+            "description": "Inventory flow name the pilot LCI model expects. Use the reserved name '__basis__' to mark the production-basis column (e.g. mass flow rate).",
+            "examples": [
+              "__basis__",
+              "elec_mech",
+              "heat_thermal"
+            ]
+          },
+          "csv_column": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1-based column index in the exported CSV to read (the order the COMSOL Export node writes; e.g. 1 = mdot, 2 = Emech, 3 = Eheat, 4 = omega). Used by a single run; a sweep prefers csv_header."
+          },
+          "csv_header": {
+            "type": "string",
+            "description": "OPTIONAL. Column NAME in the exported sweep CSV (robust to column re-ordering). Preferred over csv_column in a design-space sweep. At least one of csv_column or csv_header must be given."
+          },
+          "source": {
+            "type": "string",
+            "description": "OPTIONAL. Name of the model file (single run) or sweep CSV (design space) this flow is read from, as keyed in top-level 'comsol_models' or in 'sweep.sources'. Omit when there is a single source, or set a top-level 'default_source'. For the bioplastic pilot viscous-dissipation split: __basis__ and elec_mech -> the VD-on source, heat_thermal -> the VD-off source."
+          },
+          "name": {
+            "type": "string",
+            "description": "Optional human label of what the column is (documentation only).",
+            "examples": [
+              "mdot_kg_h",
+              "Emech_kWh_kg"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of the RAW reading (documentation; the LCI model does the conversion).",
+            "examples": [
+              "kg/h",
+              "kWh/kg"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "input",
+              "output",
+              "internal"
+            ],
+            "description": "Flow direction relative to the system boundary: 'input' = ENTERS the system (energy, resources); 'output' = LEAVES it (the reference product '__basis__', emissions); 'internal' = stays WITHIN the boundary (excluded from the CE in/out totals). The LCI model still decides where each flow is placed."
+          },
+          "semanticId": {
+            "type": "string",
+            "description": "OPTIONAL. AAS semanticId linking this flow to the SSF controlled vocabulary (WP5/T5.5); an IRI or IRDI. Left empty until the vocabulary is fixed."
+          }
+        }
+      }
+    },
+    "ce_indicators": {
+      "type": "array",
+      "description": "Circular-economy indicators (ISO 59020:2024) to compute, and whether each applies to this pilot. Identical enum and meaning to the Aspen schema: the full ISO 59020 CORE set (normative Annex A / Table 3, 13 indicators) plus the two Annex-B additional process-level indicators used in bi0SpaCE (D3.2 Table 14). A pilot sets applicable:true only for the ones it actually computes.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "applicable"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "%REUI",
+              "%RECI",
+              "%RENI",
+              "LT_IND",
+              "%REUO",
+              "%RECO",
+              "%RENO",
+              "P_REN",
+              "%WCS",
+              "%WDQ",
+              "R_WRR",
+              "MP",
+              "RII",
+              "I_EI",
+              "I_WI"
+            ]
+          },
+          "applicable": {
+            "type": "boolean"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "description": "Optional indicator parameters.",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "comsol_models": {
+      "type": "object",
+      "description": "OPTIONAL. Named COMSOL model files for a SINGLE RUN when different flows must be read from different model files (e.g. the bioplastic pilot viscous-dissipation split: a VD-on file for the throughput and mechanical energy, a VD-off file for the heater energy). Each key is a source name referenced by comsol_outputs[].source. When absent, the single legacy comsol_model_file + comsol_run.result_csv is used (unchanged behaviour).",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model_file"
+        ],
+        "properties": {
+          "model_file": {
+            "type": "string",
+            "description": "Absolute path to this source's COMSOL .mph file."
+          },
+          "result_csv": {
+            "type": "string",
+            "description": "Absolute path of the CSV this model exports. Defaults to comsol_run.result_csv; set a distinct path per source so the runs do not overwrite each other."
+          }
+        }
+      }
+    },
+    "default_source": {
+      "type": "string",
+      "description": "OPTIONAL. Source name used for any comsol_output that does not set its own 'source'. Only needed when several sources are configured and some outputs omit 'source'."
+    },
+    "sweep": {
+      "type": "object",
+      "description": "OPTIONAL. Present for a design-space sweep whose heavy COMSOL solving was already done and exported to CSV(s); the connector then only reads the CSV(s) and runs the LCA per point (no COMSOL launched). Use 'source_csv' for a single CSV, or 'sources' when flows come from several CSVs (e.g. the viscous-dissipation split).",
+      "additionalProperties": false,
+      "properties": {
+        "source_csv": {
+          "type": "string",
+          "description": "Single multi-row CSV the COMSOL Parametric Sweep exported (one row per design point). Mutually exclusive with 'sources'."
+        },
+        "sources": {
+          "type": "object",
+          "description": "Named sweep CSVs, one per source (e.g. {\"vd_on\": \"sweep_VDon.csv\", \"vd_off\": \"sweep_VDoff.csv\"}). Each comsol_output is read from the CSV named by its 'source'.",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "join": {
+          "type": "string",
+          "enum": [
+            "position",
+            "param"
+          ],
+          "description": "How the same design point is matched across sources. 'position' (default): same row index in every CSV, so all sweeps must be exported with identical points in the same order. 'param': match by swept-parameter value, which needs a CSV column (param_columns[].csv_header) for every swept parameter. Ignored for a single source."
+        },
+        "param_columns": {
+          "type": "array",
+          "description": "How to read the swept parameters back from the CSV for labelling and (when join='param') for matching. Each item names a swept parameter and how to find its column.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Swept-parameter handle, matching a comsol_inputs[].name / design_space parameter."
+              },
+              "label": {
+                "type": "string",
+                "description": "Pretty column header for the sweep output."
+              },
+              "csv_header": {
+                "type": "string",
+                "description": "Column NAME holding this parameter's value per row."
+              },
+              "csv_column": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "1-based column index, if read by position."
+              },
+              "default": {
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "description": "Value used when the column is absent from the CSV."
+              }
+            }
+          }
+        }
+      }
+    },
+    "report_outputs": {
+      "type": "array",
+      "description": "OPTIONAL. Extra per-point quantities written as columns in the design-space sweep output (e.g. the per-zone heater temperatures, a total specific energy, a quality metric). Only read during a sweep (non-empty design_space). Each item is EITHER a CSV column (give 'csv_column') OR a formula (give 'expression'). A formula may reference: the reserved name 'basis' (per-run production rate), the SWEPT PARAMETERS by name (e.g. DT_heat), the extracted FLOWS by name (e.g. elec_mech, heat_thermal), and any earlier report item. CSV-column items are read first, then formulas evaluated. Example: a heater setpoint 'Heater 1 (degC)' = '25 + DT_heat'; total specific energy = 'elec_mech + heat_thermal'.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "csv_column"
+            ]
+          },
+          {
+            "required": [
+              "csv_header"
+            ]
+          },
+          {
+            "required": [
+              "expression"
+            ]
+          }
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Column name / variable name usable in later 'expression' items."
+          },
+          "csv_column": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1-based CSV column to read directly."
+          },
+          "csv_header": {
+            "type": "string",
+            "description": "Column NAME to read directly (preferred over csv_column in a sweep)."
+          },
+          "expression": {
+            "type": "string",
+            "description": "Arithmetic over earlier item names and 'basis', e.g. 'Emech + Eheat'."
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "design_space": {
+      "type": "object",
+      "description": "OPTIONAL. Present (and non-empty) for a design-space / OPTIMIZATION sweep (bioplastic pilot Case 3, Task 3.4): the connector runs COMSOL once per grid point. Absent or empty => a single run using the comsol_inputs values as-is. The twin of the Aspen design_space, with 'comsol_param' in place of 'aspen_path'.",
+      "additionalProperties": false,
+      "properties": {
+        "parameters": {
+          "type": "array",
+          "description": "What to vary. A parameter with no comsol_param is a 'driver' that only feeds lookup / derived / model below. For bioplastic pilot: speed and DT_heat.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "parameter",
+              "values"
+            ],
+            "properties": {
+              "parameter": {
+                "type": "string"
+              },
+              "comsol_param": {
+                "type": "string",
+                "description": "COMSOL parameter to set directly (must match a comsol_inputs[].comsol_param, so its unit token is known); omit for a driver-only parameter."
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "lookup": {
+          "type": "array",
+          "description": "When a parameter equals a value, set a COMSOL parameter (e.g. a scenario -> a model parameter).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "parameter",
+              "value",
+              "comsol_param",
+              "target"
+            ],
+            "properties": {
+              "parameter": {
+                "type": "string"
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "comsol_param": {
+                "type": "string"
+              },
+              "target": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "derived": {
+          "type": "array",
+          "description": "Set a COMSOL parameter from a formula of the swept parameters.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "comsol_param",
+              "formula"
+            ],
+            "properties": {
+              "comsol_param": {
+                "type": "string"
+              },
+              "formula": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "model": {
+          "type": "array",
+          "description": "Pick the COMSOL .mph model file by a parameter condition (e.g. a scenario switch).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "parameter",
+              "when",
+              "model"
+            ],
+            "properties": {
+              "parameter": {
+                "type": "string"
+              },
+              "when": {
+                "type": "string",
+                "description": "A bare value (equality) or a comparison like '> 0', '>= 10'."
+              },
+              "model": {
+                "type": "string",
+                "description": "COMSOL .mph path to use when the condition matches."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

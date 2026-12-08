@@ -1,0 +1,564 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://biospace.eu/sces/schema_aspen.json",
+  "title": "SCES Aspen pilot configuration",
+  "description": "General JSON schema for an Aspen-based pilot in the bi0SpaCE SCES component (Deliverable D3.3). A pilot fills ONE instance of this schema; the generic SCES_Aspen_Connector reads it to open the Aspen model, set inputs, run the simulation, extract the inventory, and hand it to the generic LCA_compute, which imports the pilot LCI model (run.lci_model), builds the inventory and runs the LCIA + CE. The LCA MODEL itself (foreground system, ecoinvent datasets, boiler/flare logic, transport) lives in that pilot LCI model, NOT in this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pilot",
+    "run",
+    "aspen_model_file",
+    "lca_script",
+    "aspen_inputs",
+    "aspen_nodes",
+    "ce_indicators"
+  ],
+  "allOf": [
+    {
+      "$comment": "Two run types. A non-empty design_space => OPTIMIZATION / design-space sweep (a simulation, NOT sent by the Batch DT): the batch block and its timestamps are not required. Absent or empty design_space => a REAL batch from the Batch DT: the batch block with batch_start + batch_stop is required.",
+      "if": {
+        "required": [
+          "design_space"
+        ],
+        "properties": {
+          "design_space": {
+            "type": "object",
+            "minProperties": 1
+          }
+        }
+      },
+      "then": {},
+      "else": {
+        "required": [
+          "batch"
+        ],
+        "properties": {
+          "batch": {
+            "required": [
+              "batch_start",
+              "batch_stop"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Version of THIS schema the instance was written against.",
+      "examples": [
+        "1.0"
+      ]
+    },
+    "pilot": {
+      "type": "string",
+      "description": "Pilot / company name.",
+      "examples": [
+        "paperboard pilot",
+        "hot-water pilot"
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Optional: who filled this instance and from what data (traceability for the DPP).",
+      "additionalProperties": false,
+      "properties": {
+        "filled_by": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "data_source": {
+          "type": "string"
+        }
+      }
+    },
+    "fair": {
+      "type": "object",
+      "description": "Optional FAIR publication settings for the result dataset (bi0SpaCE DMP D1.5 section 2.5). Overrides the LCA_compute defaults. 'access' should reflect the pilot's data sensitivity: research/technical data -> 'open'; end-user / commercial data -> 'restricted' or 'metadata-only'. Confirm per pilot before deposit.",
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "type": "string",
+          "enum": [
+            "open",
+            "restricted",
+            "metadata-only"
+          ],
+          "description": "Zenodo access mode for the deposited result dataset."
+        },
+        "data_type": {
+          "type": "string",
+          "enum": [
+            "raw",
+            "processed",
+            "simulation",
+            "model-output"
+          ],
+          "description": "D1.5 controlled vocabulary for the dataset type (LCA results = 'model-output')."
+        },
+        "license": {
+          "type": "string",
+          "description": "Data licence for the output dataset; open datasets default to CC-BY-4.0.",
+          "examples": [
+            "CC-BY-4.0"
+          ]
+        },
+        "dataset_version": {
+          "type": "string",
+          "examples": [
+            "v1.0"
+          ]
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Extra domain keywords, added to the mandatory 'bi0SpaCE' keyword.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tool_reference": {
+          "type": "string",
+          "description": "Reference/DOI of the SCES dataset on Zenodo."
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "description": "LCA run settings: Brightway project, background database, impact method, and the pilot LCI model to use.",
+      "additionalProperties": false,
+      "required": [
+        "project",
+        "ecoinvent_version",
+        "system_model",
+        "lcia_method",
+        "lci_model"
+      ],
+      "properties": {
+        "project": {
+          "type": "string",
+          "description": "Brightway2 project name."
+        },
+        "ecoinvent_version": {
+          "type": "string",
+          "description": "ecoinvent version, e.g. '3.5'.",
+          "examples": [
+            "3.5"
+          ]
+        },
+        "system_model": {
+          "type": "string",
+          "enum": [
+            "cutoff",
+            "cutoffV2",
+            "APOS",
+            "consequential"
+          ],
+          "description": "ecoinvent system model (split out so the exact background is unambiguous)."
+        },
+        "lcia_method": {
+          "type": "string",
+          "description": "LCIA method family. SCES default is 'EF v3.1' (16 PEF categories). 'ReCiPe' is also supported -> 'ReCiPe 2016 v1.03, midpoint (H)' by default (MIDPOINT only, to stay comparable with the EF/PEF anchor); spell the perspective (H/I/E) and 'no LT' variant in the string to change it. Endpoint is not supported.",
+          "examples": [
+            "EF v3.1",
+            "ReCiPe 2016 v1.03, midpoint (H)"
+          ]
+        },
+        "lci_model": {
+          "type": "string",
+          "description": "Module name of the pilot-specific LCI model that the generic LCA_compute imports and calls build() on (e.g. the pilot's ecoinvent datasets and CE maths live there).",
+          "examples": [
+            "LCI_model_paperboard",
+            "LCI_model_hotwater"
+          ]
+        },
+        "electricity_mix": {
+          "type": "object",
+          "description": "OPTIONAL foreground electricity mix for pilots whose LCI model builds a custom grid mix (e.g. hot-water pilot). Shares are fractions; grid is the remainder (1 - wind - pv). When omitted, the pilot LCI model uses its own default. Keep the real shares in the pilot's private instance; the published/example instance carries a generic mix.",
+          "additionalProperties": false,
+          "properties": {
+            "wind": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pv": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      }
+    },
+    "aspen_model_file": {
+      "type": "string",
+      "description": "Absolute path to the Aspen .bkp model file."
+    },
+    "lca_script": {
+      "type": "object",
+      "description": "The script the connector calls after extraction. With the split LCI/LCA design this is the generic LCA_compute.py; the pilot-specific model is named in run.lci_model.",
+      "additionalProperties": false,
+      "required": [
+        "file"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Path/name of the script the connector calls (the generic compute).",
+          "examples": [
+            "LCA_compute.py"
+          ]
+        },
+        "entry_function": {
+          "type": "string",
+          "description": "Optional function to call in that script (default: 'run')."
+        }
+      }
+    },
+    "batch": {
+      "type": "object",
+      "description": "Per-batch metadata from the Batch DT (Fraunhofer), for a REAL batch run. It carries the batch id and the batch's start/stop timestamps (ISO-8601 UTC); the connector DERIVES the duration (batch_stop - batch_start) and the month (the UTC month of batch_start, used by the pilot LCI model to pick the seasonal electricity background). Duration and month are never written here by hand. REQUIRED for a real batch run (enforced by the top-level conditional); NOT used for an OPTIMIZATION run (a non-empty design_space), which is a simulation sweep with no Batch DT clock.",
+      "additionalProperties": false,
+      "properties": {
+        "batch_id": {
+          "type": "string"
+        },
+        "batch_start": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Batch start timestamp, ISO-8601 UTC (e.g. '2026-01-15T06:00:00Z'), from the Batch DT. The connector reads the month from this."
+        },
+        "batch_stop": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Batch stop timestamp, ISO-8601 UTC (e.g. '2026-01-15T14:00:00Z'), from the Batch DT. Duration = batch_stop - batch_start."
+        },
+        "input_basis": {
+          "type": "string",
+          "enum": [
+            "per_batch",
+            "per_hour"
+          ],
+          "default": "per_batch",
+          "description": "How the aspen_inputs values are given. 'per_batch' (the default for a real batch run): per-batch TOTALS, which the connector divides by the batch duration (batch_stop - batch_start) to get the per-hour rate Aspen expects; setpoints (temperature, pressure, dimensionless) are never divided. 'per_hour': rates used as-is, no division — this is what an OPTIMIZATION run uses, where aspen_inputs are swept rates/setpoints and there is no batch duration."
+        }
+      }
+    },
+    "aspen_inputs": {
+      "type": "array",
+      "description": "Inputs the connector sets in the Aspen model BEFORE running it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "aspen_path",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Friendly name.",
+            "examples": [
+              "fw_temp"
+            ]
+          },
+          "aspen_path": {
+            "type": "string",
+            "description": "Aspen tree node path to set."
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number",
+            "description": "Optional lower bound; the connector rejects a value below it (pilot-specific)."
+          },
+          "max": {
+            "type": "number",
+            "description": "Optional upper bound; the connector rejects a value above it (pilot-specific)."
+          },
+          "allowed": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Optional explicit list of allowed values."
+          }
+        }
+      }
+    },
+    "aspen_nodes": {
+      "type": "array",
+      "description": "Outputs the connector reads AFTER the run and hands to the pilot LCI model as RAW per-hour values. Several entries may share the same 'flow' — their values are summed into that one flow. The production basis is marked with the reserved flow '__basis__' (its node(s) summed to the per-hour production rate, passed through as inventory['__basis__']). ALL per-functional-unit normalisation and unit/stoichiometric conversion happen in the pilot LCI model, NOT here.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "flow",
+          "aspen_path",
+          "node_type",
+          "unit",
+          "direction"
+        ],
+        "properties": {
+          "flow": {
+            "type": "string",
+            "description": "Inventory flow name the pilot LCI model expects. Use the reserved name '__basis__' to mark the production-basis node(s)."
+          },
+          "aspen_path": {
+            "type": "string"
+          },
+          "node_type": {
+            "type": "string",
+            "enum": [
+              "value",
+              "heatx_duty"
+            ],
+            "description": "'value' = read the node value directly; 'heatx_duty' = scan a HEATX cumulative duty profile and take the total."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of the RAW reading (documentation only; the LCI model does the conversion)."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "input",
+              "output",
+              "internal"
+            ],
+            "description": "Flow direction relative to the system boundary: 'input' = ENTERS the system (resources, water, energy, materials, chemicals); 'output' = LEAVES it (emissions, waste, effluent, and the reference product '__basis__'); 'internal' = stays WITHIN the boundary (energy recovery and inter-stage transfers, e.g. process rejects burned in the on-site boiler, or the boiler's own heat duty) and is therefore excluded from the CE in/out totals. This is documentation + the basis for CE in/out classification; the LCI model still decides where each flow is placed. Note: direction is the LCA sense (into/out of / within the system), NOT whether Aspen exposes it on an output node."
+          },
+          "semanticId": {
+            "type": "string",
+            "description": "OPTIONAL. AAS semanticId linking this flow to the controlled vocabulary / ontology (SSF, per WP5/T5.5). It is an ExternalReference/GlobalReference value: an IRI (e.g. 'https://.../ontology#ElectricalEnergy') or an IRDI (e.g. ECLASS '0173-1#02-BAA120#008'). Left empty until SSF/Fraunhofer assign the per-property terms; the format may be tightened to a pattern once their vocabulary is fixed."
+          }
+        }
+      }
+    },
+    "ce_indicators": {
+      "type": "array",
+      "description": "Circular-economy indicators (ISO 59020:2024) to compute, and whether each applies to this pilot. The enum is the full ISO 59020 CORE set (normative Annex A / Table 3, 13 indicators) plus the two Annex-B additional process-level indicators used in bi0SpaCE (D3.2 Table 14). Resource inflows: %REUI (A.2.2), %RECI (A.2.3), %RENI (A.2.4). Resource outflows: LT_IND (A.3.2 avg lifetime vs industry), %REUO (A.3.3), %RECO (A.3.4), %RENO (A.3.5). Energy: P_REN (A.4.2). Water: %WCS (A.5.2 water from circular sources), %WDQ (A.5.3 water discharged meeting quality), R_WRR (A.5.4 water reuse ratio). Economic: MP (A.6.2 material productivity), RII (A.6.3 resource intensity index). Additional (Annex B): I_EI (energy intensity), I_WI (water intensity). A pilot sets applicable:true only for the ones it actually computes; under the pilots' cradle-to-gate boundary the resource-outflow indicators, %REUI, the economic indicators and A.3.2 lifetime are out of scope and left applicable:false.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "applicable"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "%REUI",
+              "%RECI",
+              "%RENI",
+              "LT_IND",
+              "%REUO",
+              "%RECO",
+              "%RENO",
+              "P_REN",
+              "%WCS",
+              "%WDQ",
+              "R_WRR",
+              "MP",
+              "RII",
+              "I_EI",
+              "I_WI"
+            ]
+          },
+          "applicable": {
+            "type": "boolean"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "description": "Optional indicator parameters, e.g. {\"v_used_m3_per_t\": 12.3} for R_WRR or {\"grid_renewable_frac\": 0.8} for P_REN.",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "report_outputs": {
+      "type": "array",
+      "description": "OPTIONAL. Extra per-point quantities written as columns in the design-space sweep output (e.g. quality constraints like moisture and impurity). Only read during an OPTIMIZATION run (non-empty design_space); ignored on a single batch run. Each item is EITHER a direct Aspen node (give 'aspen_path') OR a formula over earlier items and the production basis (give 'expression'; the reserved name 'basis' is the per-hour production rate). Nodes are read first, then formulas evaluated, so a formula may reference any node 'name' above it and 'basis'.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "aspen_path"
+            ],
+            "not": {
+              "required": [
+                "expression"
+              ]
+            }
+          },
+          {
+            "required": [
+              "expression"
+            ],
+            "not": {
+              "required": [
+                "aspen_path"
+              ]
+            }
+          }
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Column name / variable name usable in later 'expression' items."
+          },
+          "aspen_path": {
+            "type": "string",
+            "description": "Aspen tree node to read directly (a 'value' node)."
+          },
+          "expression": {
+            "type": "string",
+            "description": "Arithmetic over earlier item names and 'basis' (production rate), e.g. '100 * prima_h2o / basis'."
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "design_space": {
+      "type": "object",
+      "description": "OPTIONAL. Present (and non-empty) only for an exploratory design-space / OPTIMIZATION sweep (Case 3, Task 3.4) — NOT sent by the Batch DT. A non-empty design_space marks an OPTIMIZATION run: the batch block and its timestamps are NOT required, and aspen_inputs are read as per_hour rates (used as-is, not divided). Absent or empty => a REAL single batch run (batch block with batch_start/batch_stop required).",
+      "additionalProperties": false,
+      "properties": {
+        "parameters": {
+          "type": "array",
+          "description": "What to vary. A parameter with no aspen_path is a 'driver' that only feeds lookup / derived / model below.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "parameter",
+              "values"
+            ],
+            "properties": {
+              "parameter": {
+                "type": "string"
+              },
+              "aspen_path": {
+                "type": "string",
+                "description": "Node to set directly; omit for a driver-only parameter."
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "lookup": {
+          "type": "array",
+          "description": "When a parameter equals a value, set a node (e.g. month -> FW temperature).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "parameter",
+              "value",
+              "aspen_path",
+              "target"
+            ],
+            "properties": {
+              "parameter": {
+                "type": "string"
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "aspen_path": {
+                "type": "string"
+              },
+              "target": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "derived": {
+          "type": "array",
+          "description": "Set a node from a formula of the swept parameters (e.g. 'fiber_frac = 1 - 0.122 - x1').",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "aspen_path",
+              "formula"
+            ],
+            "properties": {
+              "aspen_path": {
+                "type": "string"
+              },
+              "formula": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "model": {
+          "type": "array",
+          "description": "Pick the Aspen model file by a parameter condition (e.g. 'd2 > 0' -> reuse model).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "parameter",
+              "when",
+              "model"
+            ],
+            "properties": {
+              "parameter": {
+                "type": "string"
+              },
+              "when": {
+                "type": "string",
+                "description": "A bare value (equality) or a comparison like '> 0', '>= 10'."
+              },
+              "model": {
+                "type": "string",
+                "description": "Aspen .bkp path to use when the condition matches."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
