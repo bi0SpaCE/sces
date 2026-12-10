@@ -9,7 +9,7 @@ heavy, pilot-specific content lives on **Zenodo**.
 
 ## Zenodo deposit
 
-> **DOI:** `10.5281/zenodo.XXXXXXXX`
+> **DOI:** [10.5281/zenodo.25054270](https://doi.org/10.5281/zenodo.25054270)
 > **Access:** open
 
 The deposit contains:
