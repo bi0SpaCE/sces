@@ -10,8 +10,8 @@ pilot-specific content lives on **Zenodo**.
 
 ## Zenodo deposit
 
-> **DOI:** `10.5281/zenodo.XXXXXXXX`
-> **Access:** open
+> **DOI:** [10.5281/zenodo.25055665](https://doi.org/10.5281/zenodo.25055665)
+
 
 The deposit contains:
 
