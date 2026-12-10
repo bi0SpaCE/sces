@@ -1,24 +1,24 @@
 """
-SCES_Aspen_Connector.py
+sces-aspen-connector.py
 =======================
 
 Generic connector for ASPEN-based pilots in the bi0SpaCE SCES component
-(Deliverable D3.3) — e.g. paperboard pilot, hot-water pilot. One connector serves every
+(Deliverable D3.3). One connector serves every
 Aspen pilot; nothing here is pilot-specific.
 
 What it does
 ------------
-1. Reads a pilot's JSON instance (the filled `schema_aspen.json`).
+1. Reads a pilot's JSON instance (the filled `schema-aspen.json`).
 2. Opens the Aspen model, sets the `aspen_inputs`, and runs the simulation.
 3. Reads the `aspen_nodes` as RAW per-hour values (a 'value' node directly;
    a 'heatx_duty' node by scanning the HEATX duty profile). Entries that
    share a `flow` are summed. The reserved flow '__basis__' is summed into
    the production rate.
-4. Hands the raw inventory to the generic LCA_compute via
+4. Hands the raw inventory to the generic lca-compute via
        run(inventory, scenario=None, meta=None) -> dict
-   LCA_compute imports the pilot LCI model named in run.lci_model (e.g.
-   LCI_model_paperboard), which does ALL per-FU normalisation, unit/
-   stoichiometric conversion and the background model; LCA_compute then runs
+   lca-compute imports the pilot LCI model named in run.lci_model (e.g.
+   lci-model-paperboard, which does ALL per-FU normalisation, unit/
+   stoichiometric conversion and the background model; lca-compute then runs
    the LCIA + CE. This connector does NO conversion — it only reads and groups.
 5. Writes the result (one per instance) to CSV + JSON.
 
@@ -27,12 +27,11 @@ Two run modes (told apart by `design_space`)
 * design_space ABSENT or empty  -> SINGLE RUN (a real batch from the Batch DT):
   open Aspen once, set inputs, run, extract, one LCA, write CSV + JSON.
   This is the normal "run only the SCES component" path and is UNCHANGED.
-* design_space NON-EMPTY        -> DESIGN-SPACE SWEEP / OPTIMIZATION (Task 3.4):
+* design_space NON-EMPTY        -> DESIGN-SPACE SWEEP:
   expand the parameter grid and, FOR EACH POINT, open a FRESH Aspen session
   (cold start, Reinit), apply the point, run, extract, run the LCA, record a
   row. Failures are logged and skipped (the sweep continues). The result is an
-  Excel training file (one sheet per month, same layout as
-  FINAL_OPTIMISATION_RUNS.xlsx) handed to the Task 3.4 surrogate (Juan, AU),
+  Excel file (one sheet per month),
   plus a JSON list of every point's full result.
 
 Inventory handed to the LCA script
@@ -46,17 +45,17 @@ methods) can be injected for offline testing — see `--self-test`.
 Usage
 -----
     # Single SCES run (needs Windows + Aspen + the Brightway project):
-    python SCES_Aspen_Connector.py paperboard.json --schema schema_aspen.json
+    python sces-aspen-connector.py paperboard-example.json --schema schema-aspen.json
 
     # Design-space sweep (instance has a non-empty design_space block):
-    python SCES_Aspen_Connector.py paperboard_designspace.json --schema schema_aspen.json
+    python sces-aspen-connector.py paperboard-example-designspace.json --schema schema-aspen.json
 
     # Extraction only (open Aspen, run, print the raw inventory; no LCA):
-    python SCES_Aspen_Connector.py paperboard.json --inventory-only
+    python sces-aspen-connector.py paperboard-example.json --inventory-only
 
     # Offline plumbing check (no Aspen, no Brightway): canned node values
-    python SCES_Aspen_Connector.py paperboard.json --self-test
-    python SCES_Aspen_Connector.py paperboard_designspace.json --self-test
+    python sces-aspen-connector.py paperboard-example.json --self-test
+    python sces-aspen-connector.py paperboard-example-designspace.json --self-test
 """
 
 from __future__ import annotations
@@ -76,22 +75,19 @@ from datetime import datetime, timedelta, timezone
 from jsonschema import Draft202012Validator   # hard dependency: schema validation is mandatory
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-log = logging.getLogger("SCES_Aspen_Connector")
+log = logging.getLogger("sces-aspen-connector")
 
-DEFAULT_SCHEMA = "schema_aspen.json"
+DEFAULT_SCHEMA = "schema-aspen.json"
 
 # Aspen input units that are SETPOINTS (intensive) and must NOT be divided by the
 # batch duration when input_basis = 'per_batch' (only amounts/flows are divided).
 _SETPOINT_UNITS = {"degc", "°c", "c", "degf", "f", "k", "bar", "barg",
                    "pa", "kpa", "mpa", "psi", "atm", "%", "-", ""}
 
-# Fixed leading columns of the design-space sweep Excel, in the order and with
-# the exact header text of FINAL_OPTIMISATION_RUNS.xlsx (the Task 3.4 surrogate
-# training file). The impact columns are appended AFTER these, taken live from
+# Fixed leading columns of the design-space sweep Excel.
+# The impact columns are appended AFTER these, taken live from
 # the LCA result so they adapt to the chosen LCIA method (EF v3.1 = 16, ReCiPe
-# midpoint = 18). NOTE: the "d1: COATHEAT (kW)" header is a LEGACY label kept so
-# Juan's existing loader is not broken — d1 is actually the infradryer / SF load
-# scale factor (0.8-1.0), as documented in the README sheet and the opti schema.
+# midpoint = 18).
 _SWEEP_FIXED_HEADERS = [
     "Timestamp", "Model", "Month", "FW Temp (°C)", "Elec Mix",
     "d1: COATHEAT (kW)", "Moisture (%)\n[CONSTRAINT]", "d2: Reuse Rate (%)",
@@ -150,7 +146,7 @@ def validate_instance(instance, schema_path):
 
 
 # xs:dateTime edge-case helpers (W3C XML Schema Part 2, section 3.2.7 -- the
-# datatype the Fraunhofer Batch DT uses for batch_start / batch_stop).
+# datatype the Batch DT uses for batch_start / batch_stop).
 _H24_RE = re.compile(r"T24:00:00(?:\.0+)?")           # end-of-day 24:00:00 -> next day 00:00
 _LEAP_RE = re.compile(r"(T\d{2}:\d{2}):60(?:\.\d+)?")  # leap second :60 -> clamp to :59
 
@@ -257,7 +253,7 @@ class AspenSession:
         if node.Value is None:
             # Path resolves but has no computed value -> an empty/zero stream
             # (e.g. a recycle stream that is zero in the baseline model, like
-            # the paperboard pilot's CLEAN-AC). This is a legitimate 0, not an error.
+            # paperboard's CLEAN-AC). This is a legitimate 0, not an error.
             log.warning("Aspen node present but empty, using 0: %s", path)
             return 0.0
         return float(node.Value)
@@ -373,7 +369,7 @@ def build_inventory(session, aspen_nodes):
 
 
 # ---------------------------------------------------------------------------
-# 4. Call the LCA entry (generic LCA_compute, which imports the pilot LCI model)
+# 4. Call the LCA entry (generic lca-compute, which imports the pilot LCI model)
 # ---------------------------------------------------------------------------
 def load_lca_entry(instance, instance_dir):
     spec_block = instance["lca_script"]
@@ -381,8 +377,8 @@ def load_lca_entry(instance, instance_dir):
     path = file_ref if os.path.isabs(file_ref) else os.path.join(instance_dir, file_ref)
     if not os.path.isfile(path):
         raise SCESConnectorError(f"LCA script not found: {path}")
-    # Make the instance directory importable so the generic LCA_compute can
-    # import the pilot LCI model named in run.lci_model (e.g. LCI_model_paperboard).
+    # Make the instance directory importable so the generic lca-compute can
+    # import the pilot LCI model named in run.lci_model (e.g. lci-model-paperboard).
     if instance_dir not in sys.path:
         sys.path.insert(0, instance_dir)
     entry_name = spec_block.get("entry_function", "run")
@@ -568,7 +564,7 @@ def _run_single(instance, instance_dir, inventory_only, out_prefix, aspen_factor
         print(f"  (basis = {basis:.1f}; the LCI model divides by this)")
         return inventory
 
-    # ---- hand to the generic LCA entry (LCA_compute.run) ----
+    # ---- hand to the generic LCA entry (lca-compute.run) ----
     entry = load_lca_entry(instance, instance_dir)
     meta = _build_meta(instance, batch, batch.get("month"))
     scenario = None  # Aspen schema has no what-if scenarios
@@ -586,10 +582,10 @@ def _run_single(instance, instance_dir, inventory_only, out_prefix, aspen_factor
 
 
 def _run_sweep(instance, instance_dir, inventory_only, out_prefix, aspen_factory):
-    """DESIGN-SPACE SWEEP / OPTIMIZATION (non-empty design_space, Task 3.4).
+    """DESIGN-SPACE SWEEP (non-empty design_space).
     For each grid point: fresh Aspen session (cold start) -> apply point -> run
-    -> extract -> LCA -> record a row. Failures are logged and skipped so a long
-    weekend run never dies on one bad point. aspen_inputs are per-hour rates,
+    -> extract -> LCA -> record a row. Failures are logged and skipped.
+    Aspen_inputs are per-hour rates,
     used as-is (no batch clock)."""
     pilot = instance.get("pilot", "pilot")
     design = instance["design_space"]
@@ -657,8 +653,8 @@ def _run_sweep(instance, instance_dir, inventory_only, out_prefix, aspen_factory
 
 def _sweep_row(point, design, used_alt, basis, report_vals, result):
     """Build one output row (dict header->value) matching _SWEEP_FIXED_HEADERS
-    plus the live impact categories. Fixed-column variable mapping is the
-    paperboard pilot Case-6 handoff layout (OPTI-UNCERTAINTY is paperboard pilot-only)."""
+    plus the live impact categories. The fixed-column variable mapping follows the design-space sweep
+    layout, used only for pilots that define a design_space block."""
     month = point.get("month")
     impacts = result.get("impacts", {}) if isinstance(result, dict) else {}
     row = {
@@ -795,10 +791,9 @@ def _save_results(rows, pilot, instance_dir, out_prefix):
 
 
 def _save_sweep(rows, results, failures, pilot, instance_dir, out_prefix, method=""):
-    """Write the sweep outputs: the surrogate training Excel (one sheet per month,
-    FINAL_OPTIMISATION_RUNS.xlsx layout, no README tab) and a JSON list of every
+    """Write the sweep outputs: the sweep Excel (one sheet per month) and a JSON list of every
     point's full LCA result."""
-    prefix = out_prefix or os.path.join(instance_dir, f"{pilot}_optimisation_runs")
+    prefix = out_prefix or os.path.join(instance_dir, f"{pilot}_designspace_runs")
     with open(prefix + ".json", "w", encoding="utf-8") as fh:
         json.dump({"results": results, "failures": failures}, fh, indent=2,
                   ensure_ascii=False, default=str)
@@ -811,7 +806,7 @@ def _save_sweep(rows, results, failures, pilot, instance_dir, out_prefix, method
 
 
 def _write_sweep_excel(rows, path, pilot, method, n_fail=0):
-    """One sheet per month (the FINAL_OPTIMISATION_RUNS.xlsx layout). No README tab.
+    """One sheet per month.
     Impact columns are whatever the active LCIA method emitted, appended after
     the fixed columns, so EF v3.1 (16) and ReCiPe midpoint (18) both work."""
     import openpyxl
@@ -898,17 +893,17 @@ class _FakeSession:
 # ---------------------------------------------------------------------------
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="SCES generic connector for Aspen pilots (D3.3). Single batch "
+        description="SCES generic connector for Aspen pilots. Single batch "
                     "run, or a design-space sweep when the instance has a non-empty "
                     "design_space block.")
     parser.add_argument("instance", help="Path to the pilot JSON instance.")
-    parser.add_argument("--schema", help="Path to schema_aspen.json for validation.")
+    parser.add_argument("--schema", help="Path to schema-aspen.json for validation.")
     parser.add_argument("--inventory-only", action="store_true",
                         help="Open Aspen, run, print the raw inventory; do not call the LCA script.")
     parser.add_argument("--self-test", action="store_true",
                         help="Offline plumbing check with canned node values (no Aspen, no LCA).")
     parser.add_argument("--out", help="Output path prefix (default: <pilot>_SCES_results "
-                                      "or <pilot>_optimisation_runs for a sweep).")
+                                      "or <pilot>_designspace_runs for a sweep).")
     args = parser.parse_args(argv)
 
     try:

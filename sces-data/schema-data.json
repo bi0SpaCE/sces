@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://biospace.eu/sces/schema_data.json",
+  "$id": "https://biospace.eu/sces/schema-data.json",
   "title": "SCES data-driven pilot configuration",
-  "description": "General JSON schema for a data-driven (measured, non-simulated) pilot in the bi0SpaCE SCES component (Deliverable D3.3), e.g. beverage pilot. A pilot fills ONE instance; the generic SCES_Data_Connector reads it, loads the measured batch data, and — per the chosen data.mode — sums each flow's columns (per row for 'per_batch', across all rows for 'aggregate') and hands the RAW sums plus the production basis ('__basis__') to the pilot's Brightway2 LCA script, which divides by the basis to normalise per functional unit. 'per_batch' => one inventory (and one LCA/CE result) per row; 'aggregate' => one inventory from the totals. The connector itself does NO division. The LCA MODEL itself (ecoinvent datasets, equipment amortisation, CE maths) lives in that pilot script, NOT in this file.",
+  "description": "General JSON schema for a data-driven (measured, non-simulated) pilot in the bi0SpaCE SCES component. A pilot fills ONE instance; the generic sces-data-connector reads it, loads the measured batch data, and — per the chosen data.mode — sums each flow's columns (per row for 'per_batch', across all rows for 'aggregate') and hands the RAW sums plus the production basis ('__basis__') to the pilot's Brightway2 LCA script, which divides by the basis to normalise per functional unit. 'per_batch' => one inventory (and one LCA/CE result) per row; 'aggregate' => one inventory from the totals. The connector itself does NO division. The LCA MODEL itself (ecoinvent datasets, equipment amortisation, CE maths) lives in that pilot script, NOT in this file.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -24,9 +24,9 @@
     },
     "pilot": {
       "type": "string",
-      "description": "Pilot / company name.",
+      "description": "Pilot identifier — a generic product/process label, not a company name.",
       "examples": [
-        "beverage pilot"
+        "Beverage producer"
       ]
     },
     "provenance": {
@@ -48,7 +48,7 @@
     },
     "fair": {
       "type": "object",
-      "description": "Optional FAIR publication settings for the result dataset (bi0SpaCE DMP D1.5 section 2.5). Overrides the LCA_compute defaults. 'access' should reflect the pilot's data sensitivity: research/technical data -> 'open'; end-user / commercial data -> 'restricted' or 'metadata-only'. Confirm per pilot before deposit.",
+      "description": "Optional FAIR publication settings for the result dataset (bi0SpaCE DMP D1.5 section 2.5). Overrides the lca-compute defaults. 'access' should reflect the pilot's data sensitivity: research/technical data -> 'open'; end-user / commercial data -> 'restricted' or 'metadata-only'. Confirm per pilot before deposit.",
       "additionalProperties": false,
       "properties": {
         "access": {
@@ -139,14 +139,14 @@
         },
         "lci_model": {
           "type": "string",
-          "description": "Module name of the pilot-specific LCI model that the generic LCA_compute imports and calls build() on (e.g. the pilot's ecoinvent datasets and CE maths live there).",
+          "description": "Module name of the pilot-specific LCI model that the generic lca-compute imports and calls build() on (e.g. the pilot's ecoinvent datasets and CE maths live there).",
           "examples": [
-            "LCI_model_beverage"
+            "lci-model-beverage"
           ]
         },
         "electricity_mix": {
           "type": "object",
-          "description": "OPTIONAL foreground electricity mix for a pilot whose LCI model builds a custom grid mix in a scenario (e.g. the beverage pilot's hot-water pilot-tenant mix). Shares are fractions; the DK grid is the remainder (1 - wind - pv). When omitted, the pilot LCI model uses its own default. Keep the real shares in the pilot's private instance; the published/example instance carries a generic mix.",
+          "description": "OPTIONAL foreground electricity mix for a pilot whose LCI model builds a custom grid mix in a scenario (e.g.the beverage pilot's symbiosis-tenant mix). Shares are fractions; the DK grid is the remainder (1 - wind - pv). When omitted, the pilot LCI model uses its own default. Keep the real shares in the pilot's private instance; the published/example instance carries a generic mix.",
           "additionalProperties": false,
           "properties": {
             "wind": {
@@ -165,7 +165,7 @@
     },
     "lca_script": {
       "type": "object",
-      "description": "The script the connector calls after deriving the inventory. With the split LCI/LCA design this is the generic LCA_compute.py; the pilot-specific model is named in run.lci_model.",
+      "description": "The script the connector calls after deriving the inventory. With the split LCI/LCA design this is the generic lca-compute.py; the pilot-specific model is named in run.lci_model.",
       "additionalProperties": false,
       "required": [
         "file"
@@ -175,7 +175,7 @@
           "type": "string",
           "description": "Path/name of the script the connector calls (the generic compute).",
           "examples": [
-            "LCA_compute.py"
+            "lca-compute.py"
           ]
         },
         "entry_function": {
@@ -331,7 +331,7 @@
           },
           "semanticId": {
             "type": "string",
-            "description": "OPTIONAL. AAS semanticId linking this flow to the controlled vocabulary / ontology (SSF, per WP5/T5.5). It is an ExternalReference/GlobalReference value: an IRI (e.g. 'https://.../ontology#ElectricalEnergy') or an IRDI (e.g. ECLASS '0173-1#02-BAA120#008'). Left empty until SSF/Fraunhofer assign the per-property terms; the format may be tightened to a pattern once their vocabulary is fixed."
+            "description": "OPTIONAL. AAS semanticId linking this flow. Ledt empty until the vocabulary is fixed"
           },
           "columns": {
             "type": "array",
@@ -382,7 +382,7 @@
       },
       "examples": [
         [
-          "Spain_grid",
+          "national_grid",
           "symbiosis_tenant"
         ]
       ]

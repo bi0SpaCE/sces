@@ -1,59 +1,54 @@
 """
-SCES_COMSOL_Connector.py
+sces-comsol-connector.py
 ========================
 
-Generic connector for COMSOL-based pilots in the bi0SpaCE SCES component
-(Deliverable D3.3) — e.g. bioplastic pilot. The twin of SCES_Aspen_Connector.py:
+Generic connector for COMSOL-based pilots in the bi0SpaCE SCES component.
+The twin of sces-aspen-connector.py:
 one connector serves every COMSOL pilot; nothing here is pilot-specific.
 
-Two modes, and they differ ON PURPOSE from the Aspen connector, because the
-tools differ (Aspen = fast, live, in-memory; COMSOL = slow, batch, file-based):
+Three run modes:
 
-* SINGLE RUN (no `sweep` block)
-  ------------------------------
+* SINGLE RUN (no `design_space`, no `sweep`)
+  -----------------------------------------
   Run COMSOL once in BATCH mode (comsolbatch.exe, NO LiveLink): set the model
   parameters on the command line (-pname / -plist), COMSOL writes a CSV, read
   the requested columns, run ONE LCA, write the result (JSON + clean Excel).
-  This is the "live COMSOL -> LCA" chain.
 
-* DESIGN-SPACE SWEEP (a `sweep` block is present)  — Task 3.4 training data
-  ---------------------------------------------------------------------------
-  COMSOL runs the WHOLE design space ITSELF (its native Parametric Sweep), and
-  exports ONE multi-row CSV (one row per design point: the swept parameters +
-  the outputs). This connector then just READS that CSV and runs the LCA for
-  every row, writing a TRAINING EXCEL (one row per point: swept inputs + sim
-  outputs + LCA impacts + CE indicators) for the Task-3.4 surrogate/optimiser.
+* LIVE DESIGN-SPACE SWEEP (a non-empty `design_space` block)
+  ---------------------------------------------------------
+  The connector expands the parameter grid and, FOR EACH POINT, drives COMSOL
+  itself: it runs comsolbatch once per model source (e.g. the viscous-
+  dissipation ON and OFF files), reads each exported CSV, builds the inventory,
+  runs the LCA, and records a row -> one Excel + JSON for the whole grid. A bad
+  point is logged and skipped so a long run never dies on a single point. This
+  is the full "COMSOL -> LCA -> results" pipeline from one command.
 
-  This matters because one COMSOL solve is ~1 hour: launching comsolbatch 77
-  times (the Aspen per-point pattern) is the worst case, whereas a single
-  COMSOL sweep loads the model once and warm-starts each point. It also means
-  the sweep can be PRE-COMPUTED (by Rami, on any machine) and the LCA re-run
-  anytime from the CSV with no COMSOL at all.
+* CSV DESIGN-SPACE SWEEP (a `sweep` block, no `design_space`)
+  ----------------------------------------------------------
+  COMSOL already ran the grid and exported the multi-row CSV(s); the connector
+  only READS them and runs the LCA per row (no COMSOL launched). Useful to
+  re-run the LCA from pre-computed CSVs with no COMSOL at all.
 
-Downstream of the CSV, Aspen and COMSOL are identical: both produce the same
-`inventory` dict, which the generic LCA_compute (importing run.lci_model, e.g.
-LCI_model_bioplastic) turns into per-FU inventory + LCIA + CE.
+If both `design_space` and `sweep` are present, the live design-space mode wins.
+
+Downstream, every mode produces the same `inventory` dict, which the generic
+lca-compute (importing run.lci_model, e.g. lci-model-bioplastic) turns into
+per-FU inventory + LCIA + CE.
 
 Usage
 -----
-    # Single run (needs COMSOL + the Brightway project):
-    python SCES_COMSOL_Connector.py bioplastic_single.json --schema schema_comsol.json
+    # Live design-space sweep (needs COMSOL + the models + the Brightway project):
+    python sces-comsol-connector.py bioplastic-example.json --schema schema-comsol.json
 
-    # Design-space sweep: LCA every row of a COMSOL sweep CSV (needs Brightway only;
-    # the instance's sweep.source_csv points at the multi-row CSV COMSOL produced):
-    python SCES_COMSOL_Connector.py bioplastic_comsol.json --schema schema_comsol.json
-
-    # Single run, extraction only (run COMSOL, print the raw inventory; no LCA):
-    python SCES_COMSOL_Connector.py bioplastic_single.json --inventory-only
-
-    # Offline plumbing check for a single run (no COMSOL, no Brightway):
-    python SCES_COMSOL_Connector.py bioplastic_single.json --self-test
+    # Offline plumbing check of the sweep (no COMSOL, no LCA; canned CSV values):
+    python sces-comsol-connector.py bioplastic-example.json --self-test
 """
 
 from __future__ import annotations
 
 import argparse
 import importlib.util
+import itertools
 import json
 import logging
 import os
@@ -66,9 +61,9 @@ from datetime import datetime
 from jsonschema import Draft202012Validator   # hard dependency: schema validation is mandatory
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-log = logging.getLogger("SCES_COMSOL_Connector")
+log = logging.getLogger("sces-comsol-connector")
 
-DEFAULT_SCHEMA = "schema_comsol.json"
+DEFAULT_SCHEMA = "schema-comsol.json"
 
 # A number inside a COMSOL CSV field (handles 1.23, .5, -3, 1.2e-4, and a unit
 # suffix like '6.5[kg/h]' -> grabs the 6.5).
@@ -400,7 +395,7 @@ def _eval_formula(formula, variables):
 
 
 # ---------------------------------------------------------------------------
-# 5. Call the LCA entry (generic LCA_compute, which imports the pilot LCI model)
+# 5. Call the LCA entry (generic lca-compute, which imports the pilot LCI model)
 # ---------------------------------------------------------------------------
 def load_lca_entry(instance, instance_dir):
     spec_block = instance["lca_script"]
@@ -427,8 +422,8 @@ def load_lca_entry(instance, instance_dir):
 
 def _build_meta(instance):
     """Assemble the meta dict handed to the LCA entry. COMSOL has no Batch DT
-    clock, so there is no month/batch here — the pilot LCI model (e.g. bioplastic pilot,
-    fixed Swiss grid) does not need one."""
+    clock, so there is no month/batch here — the pilot LCI model (e.g. the bioplastic producer pilot,
+    fixed national grid) does not need one."""
     return {
         "run": instance["run"],
         "ce_indicators": instance.get("ce_indicators", []),
@@ -478,7 +473,7 @@ def _flatten(result):
 # 6b. Multi-model support (viscous-dissipation split: one flow per source file)
 # ---------------------------------------------------------------------------
 # A COMSOL pilot can read different flows from different model files. For
-# bioplastic pilot the paper takes the throughput and the mechanical energy from the
+# the bioplastic producer pilot the paper takes the throughput and the mechanical energy from the
 # viscous-dissipation-ON model and the heater energy from the OFF model. Each
 # model file (single run) or sweep CSV (design-space) is a named "source"; each
 # comsol_output may carry a 'source' naming where it is read from. With no
@@ -597,14 +592,172 @@ def _inventory_from_point(point_rows, tables, comsol_outputs, src_of):
     return inv
 
 
+# ---------------------------------------------------------------------------
+# 6c. Live design-space sweep helpers (drive COMSOL per grid point)
+# ---------------------------------------------------------------------------
+def _expand_points(parameters):
+    """Full-factorial grid over the swept parameters. Returns a list of dicts,
+    one per point, keyed by parameter name (e.g. {'speed': 120, 'DT_heat': -15})."""
+    names = [p["parameter"] for p in parameters]
+    value_lists = [p["values"] for p in parameters]
+    return [dict(zip(names, combo)) for combo in itertools.product(*value_lists)]
+
+
+def _apply_point_comsol(session, design, point):
+    """Queue the COMSOL parameters for one design point, in order:
+       1. direct swept parameters (those carrying a comsol_param),
+       2. lookups (parameter == value -> set comsol_param to target),
+       3. derived parameters (formula over the point's swept values).
+    Mirrors the Aspen connector's _apply_point. NOTE: design_space.model
+    (model-file switching) is NOT used here — in the multi-source live run each
+    source already has its own model file via comsol_models."""
+    for p in design.get("parameters", []):
+        if "comsol_param" in p and p["parameter"] in point:
+            session.set_param(p["comsol_param"], point[p["parameter"]])
+    for lk in design.get("lookup", []):
+        if point.get(lk["parameter"]) == lk["value"]:
+            session.set_param(lk["comsol_param"], lk["target"])
+    for d in design.get("derived", []):
+        session.set_param(d["comsol_param"], _eval_formula(d["formula"], point))
+
+
+def _report_live(items, basis, params, flows, sessions, basis_src):
+    """Compute report_outputs for one LIVE design point. Expressions evaluate over
+    'basis', the swept parameters, the flows and any earlier item; a csv_column
+    item is read from the basis source's exported row. (csv_header is not usable
+    live — there is no multi-row header table — so live report items should use
+    'expression' or 'csv_column'.)"""
+    ctx = {"basis": basis}
+    for src in (params, flows):
+        for k, v in (src or {}).items():
+            if isinstance(v, (int, float)):
+                ctx[k] = v
+    out = {}
+    for it in (items or []):
+        if it.get("csv_column"):
+            val = sessions[basis_src].read_column(int(it["csv_column"]))
+            out[it["name"]] = val
+            ctx[it["name"]] = val
+    for it in (items or []):
+        if "expression" in it and it["name"] not in out:
+            v = _eval_formula(it["expression"], ctx)
+            out[it["name"]] = v
+            ctx[it["name"]] = v
+    return out
+
+
+def _run_design_space_live(instance, instance_dir, inventory_only, out_prefix, comsol_factory):
+    """LIVE DESIGN-SPACE SWEEP — expand the parameter grid and drive COMSOL for
+    every point: run comsolbatch once per model source, read each exported CSV,
+    build the inventory, run the LCA, record a row. One Excel + JSON for the whole
+    grid. Continue-on-failure so one bad point never kills the run."""
+    pilot = instance.get("pilot", "pilot")
+    design = instance["design_space"]
+    base_inputs = instance["comsol_inputs"]
+    outputs = instance["comsol_outputs"]
+    report_items = instance.get("report_outputs", [])
+    unit_map = _unit_map(base_inputs)
+
+    sources = _sources_single(instance)              # {name: {model_file, result_csv}}
+    default_source = instance.get("default_source")
+    src_of = {id(o): _output_source(o, sources, default_source) for o in outputs}
+    needed = sorted({src_of[id(o)] for o in outputs})
+    basis_out = next((o for o in outputs if o["flow"] == "__basis__"), None)
+    if basis_out is None:
+        raise SCESConnectorError("No '__basis__' output defined.")
+    basis_src = src_of[id(basis_out)]
+
+    points = _expand_points(design.get("parameters", []))
+    if not points:
+        raise SCESConnectorError("design_space has no parameters to sweep.")
+    log.info("%s: live design-space sweep, %d point(s) over %d model source(s) [%s]. "
+             "comsolbatch per point per source; continue-on-failure.",
+             pilot, len(points), len(needed), ", ".join(needed))
+
+    label_map = _label_map(base_inputs)
+    for p in design.get("parameters", []):
+        label_map.setdefault(p["parameter"], p["parameter"])
+
+    entry = None if inventory_only else load_lca_entry(instance, instance_dir)
+
+    out_rows, results, failures = [], [], []
+    for idx, point in enumerate(points, 1):
+        tag = "; ".join(f"{k}={v}" for k, v in point.items())
+        log.info("[%d/%d] %s", idx, len(points), tag)
+        sessions = {}
+        try:
+            for name in needed:                      # one comsolbatch per source file
+                s = sources[name]
+                run_cfg = dict(instance.get("comsol_run", {}) or {})
+                run_cfg["result_csv"] = s["result_csv"]
+                session = comsol_factory(s["model_file"], run_cfg, unit_map)
+                set_inputs(session, base_inputs)             # baseline parameters
+                _apply_point_comsol(session, design, point)  # override with this point
+                session.run()
+                sessions[name] = session
+            inv = _build_inventory_multi(sessions, outputs, src_of)
+            basis = inv["__basis__"]["value"]
+            flows = {f: e["value"] for f, e in inv.items()}
+            report_vals = _report_live(report_items, basis, point, flows, sessions, basis_src)
+        except Exception as exc:  # noqa: BLE001 - one bad point must not kill the sweep
+            log.error("[%d/%d] FAILED (%s): %s", idx, len(points), tag, exc)
+            failures.append({"point": point, "error": str(exc)})
+            for s in sessions.values():
+                try:
+                    s.close()
+                except Exception:  # noqa: BLE001
+                    pass
+            continue
+        for s in sessions.values():
+            try:
+                s.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+        if inventory_only:
+            print(f"\n=== {pilot} point {idx} ({tag}) basis={basis:.4f} ===")
+            for f, e in inv.items():
+                print(f"   {f:<14s} {e['value']:>14.6f} {e.get('unit') or ''} @ {e.get('source', '')}")
+            results.append({"point": point, "basis": basis, "report": report_vals})
+            continue
+
+        try:
+            meta = _build_meta(instance)
+            result = entry(inv, scenario=None, meta=meta)
+            results.append(result)
+            out_rows.append(_sweep_row(idx, point, report_vals, result, label_map))
+        except Exception as exc:  # noqa: BLE001
+            log.error("[%d/%d] LCA FAILED (%s): %s", idx, len(points), tag, exc)
+            failures.append({"point": point, "error": str(exc)})
+            continue
+
+    log.info("Sweep done: %d ok, %d failed, of %d point(s).",
+             len(out_rows) if not inventory_only else len(results), len(failures), len(points))
+    if failures:
+        log.warning("Failed points: %s", json.dumps(failures, default=str))
+
+    if inventory_only:
+        return {"points": results, "failures": failures}
+
+    _save_sweep(out_rows, results, failures, pilot, instance_dir, out_prefix,
+                method=instance["run"].get("lcia_method", ""))
+    return {"rows": out_rows, "results": results, "failures": failures}
+
+
 def run_connector(instance_path, schema_path=None, inventory_only=False,
                   out_prefix=None, comsol_factory=ComsolSession):
     instance_dir = os.path.dirname(os.path.abspath(instance_path))
     instance = load_instance(instance_path)
     validate_instance(instance, _resolve_schema(schema_path, instance_dir))
 
-    # A `sweep` block => COMSOL already ran the whole design space and exported a
-    # multi-row CSV; we LCA every row. No `sweep` => single live COMSOL run.
+    # Mode selection:
+    #  * a non-empty `design_space`  -> LIVE sweep: drive COMSOL per grid point.
+    #  * a `sweep` block (CSVs ready) -> read the CSV(s), LCA per row (no COMSOL).
+    #  * neither                      -> single live COMSOL run.
+    # If both design_space and sweep are present, the live design-space wins.
+    if (instance.get("design_space") or {}).get("parameters"):
+        return _run_design_space_live(instance, instance_dir, inventory_only=inventory_only,
+                                      out_prefix=out_prefix, comsol_factory=comsol_factory)
     if instance.get("sweep"):
         return _run_sweep_from_csv(instance, instance_dir, inventory_only=inventory_only,
                                    out_prefix=out_prefix)
@@ -669,15 +822,15 @@ def _run_single(instance, instance_dir, inventory_only, out_prefix, comsol_facto
 
 def _run_sweep_from_csv(instance, instance_dir, inventory_only, out_prefix):
     """DESIGN-SPACE SWEEP — the COMSOL side already ran the whole grid and exported
-    the multi-row CSV(s). Here we LCA every design point and write the training
-    Excel. NO COMSOL is launched.
+    the multi-row CSV(s). Here we LCA every design point and write the
+    results Excel. NO COMSOL is launched.
 
     One source (sweep.source_csv): every flow is read from that one CSV, exactly as
     before. Several sources (sweep.sources: {name: csv}): each flow is read from the
     CSV bound to its source, and the same design point is matched across sources
     either by row position (default, sweep.join='position') or by swept-parameter
     value (sweep.join='param', needs a CSV column for every swept parameter). This
-    is what the bioplastic pilot viscous-dissipation split uses: __basis__ and elec_mech
+    is what the bioplastic viscous-dissipation split uses: __basis__ and elec_mech
     from the VD-on CSV, heat_thermal from the VD-off CSV. Bad points are logged and
     skipped so one odd point never kills the batch."""
     pilot = instance.get("pilot", "pilot")
@@ -766,10 +919,12 @@ def _run_sweep_from_csv(instance, instance_dir, inventory_only, out_prefix):
                 results.append({"point": params, "basis": basis})
                 continue
 
+            report_vals = _report_from_row(instance.get("report_outputs", []), basis, params,
+                                           {f: e["value"] for f, e in inv.items()}, bheaders, brow)
             meta = _build_meta(instance)
             result = entry(inv, scenario=None, meta=meta)
             results.append(result)
-            out_rows.append(_sweep_row(i + 1, params, result, label_map))
+            out_rows.append(_sweep_row(i + 1, params, report_vals, result, label_map))
         except Exception as exc:  # noqa: BLE001 - one bad point must not kill the sweep
             log.error("[%d/%d] point FAILED: %s", i + 1, npoints, exc)
             failures.append({"row": i + 1, "error": str(exc)})
@@ -788,18 +943,21 @@ def _run_sweep_from_csv(instance, instance_dir, inventory_only, out_prefix):
     return {"rows": out_rows, "results": results, "failures": failures}
 
 
-def _sweep_row(idx, params, result, label_map):
+def _sweep_row(idx, params, report_vals, result, label_map):
     """Build one SCES-results row for the design-space sweep, in the final layout:
-        Case -> swept parameters (Screw Speed, Temperature Offset) -> LCIA impacts
+        Case -> swept parameters (Screw Speed, Temperature Offset) -> report_outputs
+        (e.g. per-zone heater temperatures, total specific energy) -> LCIA impacts
         -> ISO 59020 CE indicators (CE:I_EI = energy intensity, CE:I_WI = water
         intensity, which carry the energy/water story).
-    Generic — no pilot-specific energy/output columns."""
+    Generic — no pilot-specific columns beyond what the instance declares."""
     impacts = result.get("impacts", {}) if isinstance(result, dict) else {}
     ce = result.get("ce", {}) if isinstance(result, dict) else {}
     impact_units = result.get("units", {}).get("impacts", {}) if isinstance(result, dict) else {}
     row = {"Case": idx}
     for k, v in params.items():                       # swept parameters -> pretty header
         row[label_map.get(k, k)] = v
+    for k, v in (report_vals or {}).items():          # report_outputs (heater temps, totals, ...)
+        row[k] = v
     for k, v in impacts.items():                      # LCIA categories, unit in the header
         u = impact_units.get(k)
         row["{} ({})".format(k, u) if u else k] = v
@@ -827,7 +985,7 @@ def _save_results(rows, pilot, instance_dir, out_prefix):
 
 def _write_results_excel(results, path, pilot):
     """Clean vertical single-run Excel: one result per column, bold title + section
-    headers, 'label [unit]' on the left. Matches the paperboard pilot/hot-water pilot single-run look."""
+    headers, 'label [unit]' on the left. Matches the other pilots' single-run look."""
     import openpyxl
     from openpyxl.styles import Font, PatternFill, Alignment
 
@@ -918,13 +1076,13 @@ def _save_sweep(rows, results, failures, pilot, instance_dir, out_prefix, method
 
 
 def _write_sweep_excel(rows, path, pilot, method, n_fail=0):
-    """SCES results for a design-space sweep: a flat 'Results' sheet (one row per
-    design point — swept parameters, energy breakdown per FU, water, LCIA impacts,
-    CE indicators), plus a short README sheet. Columns are built in first-appearance
+    """SCES results for a design-space sweep: a single flat 'Results' sheet (one row
+    per design point — swept parameters, report columns, LCIA impacts, CE
+    indicators). No README tab. Columns are built in first-appearance
     order, so the impact block adapts to the active method (EF v3.1 = 16, ReCiPe = 18).
 
     Styling is LOADER-SAFE: the header stays on row 1 and the columns are unchanged,
-    so a reader (pandas header=0, the Task 3.4 surrogate loader) still works; only
+    so a reader (pandas header=0, or any downstream loader) still works; only
     the appearance is dressed up (coloured header, column widths, number formats,
     banded rows, thin borders, frozen header + Case column, autofilter)."""
     import openpyxl
@@ -993,34 +1151,7 @@ def _write_sweep_excel(rows, path, pilot, method, n_fail=0):
     if headers and rows:
         ws.auto_filter.ref = "A1:{}{}".format(get_column_letter(len(headers)), len(rows) + 1)
 
-    # --- README sheet second ---
-    rm = wb.create_sheet(title="README")
-    readme = [
-        ("{} — SCES design-space LCA results (bi0SpaCE D3.3)".format(pilot.upper()),),
-        ("Generated by SCES_COMSOL_Connector.py. One row per COMSOL design point.",),
-        ("COMSOL ran the full Parametric Sweep and exported one multi-row CSV; this file",),
-        ("is the SCES LCA of every row (same chain as the single run).",),
-        ("",),
-        ("LCIA method: {}".format(method or "(default)"),),
-        ("Rows written: {}   |   Failed rows (skipped): {}".format(len(rows), n_fail),),
-        ("",),
-        ("COLUMN GUIDE (left to right on the Results sheet)",),
-        ("  Case               : design-point index.",),
-        ("  Screw Speed (RPM)  : swept COMSOL input.",),
-        ("  Temperature Offset (K) : swept COMSOL input (heater offset DT_heat).",),
-        ("  <impact categories>: LCIA scores for the method above, per functional unit; the unit is shown in parentheses in each column header.",),
-        ("  CE:I_EI            : ISO 59020 energy intensity per FU (carries the energy story).",),
-        ("  CE:I_WI            : ISO 59020 water intensity per FU (carries the water story).",),
-        ("",),
-        ("Failed rows are omitted here and listed in the companion .json ('failures').",),
-    ]
-    for i, line in enumerate(readme, 1):
-        c = rm.cell(row=i, column=1, value=line[0])
-        if i == 1:
-            c.font = Font(bold=True, size=13)
-        elif line[0].startswith("COLUMN GUIDE"):
-            c.font = Font(bold=True)
-
+    # Only the 'Results' sheet is written — no README tab.
     wb.save(path)
 
 
@@ -1030,7 +1161,7 @@ def _write_sweep_excel(rows, path, pilot, method, n_fail=0):
 class _FakeSession:
     """Stand-in for ComsolSession: returns canned CSV values so the single-run
     extraction / grouping / basis logic can be checked with no COMSOL and no
-    Brightway. Mimics the 4-column bioplastic pilot CSV (mdot, Emech, Eheat, omega)."""
+    Brightway. Mimics the 4-column bioplastic CSV (mdot, Emech, Eheat, omega)."""
     def __init__(self, *_args, **_kwargs):
         self.params = {}
 
@@ -1059,14 +1190,14 @@ def main(argv=None):
                     "(live comsolbatch) when there is no `sweep` block; DESIGN-SPACE "
                     "SWEEP (LCA every row of a COMSOL sweep CSV) when there is one.")
     parser.add_argument("instance", help="Path to the pilot JSON instance.")
-    parser.add_argument("--schema", help="Path to schema_comsol.json for validation.")
+    parser.add_argument("--schema", help="Path to schema-comsol.json for validation.")
     parser.add_argument("--inventory-only", action="store_true",
                         help="Build the inventory and print it; do not call the LCA script.")
     parser.add_argument("--self-test", action="store_true",
-                        help="Offline single-run plumbing check with canned CSV values "
-                             "(no COMSOL, no LCA). Ignored for a sweep instance.")
-    parser.add_argument("--out", help="Output path prefix (default: <pilot>_SCES_results_<ts> "
-                                      "or <pilot>_training_<ts> for a sweep).")
+                        help="Offline plumbing check with canned CSV values (no COMSOL, no "
+                             "LCA): a single run or a live design-space sweep uses the fake "
+                             "COMSOL session; a CSV `sweep` instance just runs inventory-only.")
+    parser.add_argument("--out", help="Output path prefix (default: <pilot>_SCES_results_<ts>).")
     args = parser.parse_args(argv)
 
     try:

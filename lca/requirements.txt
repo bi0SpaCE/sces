@@ -1,0 +1,25 @@
+# Requirements for the generic LCA layer (lca-compute.py)
+# =======================================================
+# Python >= 3.8
+#
+# --- pip-installable ---
+brightway2>=2.4,<2.5        # legacy Brightway2 (NOT Brightway 2.5 / bw25)
+# brightway2 pulls in the components lca-compute.py imports:
+#   bw2data  (imported as `bd`)   - projects, databases, methods
+#   bw2calc  (imported as `bc`)   - the LCA() solver
+# (listed explicitly below in case you install them standalone)
+bw2data>=3.6
+bw2calc>=1.8
+#
+# --- NOT pip-installable: set up once, before running ---
+# ecoinvent 3.5 (cut-off and/or cutoffV2) is a LICENSED database and is not
+# distributed here. You must obtain a licence and import it into Brightway,
+# together with the "biosphere3" biosphere, e.g. via bw2io (bw2setup + an
+# ecoinvent importer). bw2io ships with brightway2.
+#
+# --- Brightway2 project (prerequisite, not a package) ---
+# Before running, create/populate a Brightway2 project named as the instance's
+# run.project (e.g. "paperboard_LCA") that contains:
+#   * biosphere3
+#   * ecoinvent 3.5 (cut-off / cutoffV2)
+# Without this project + background, lca-compute.py cannot resolve datasets or run.

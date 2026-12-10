@@ -1,0 +1,12 @@
+# SCES data connector — runtime dependencies (the connector only).
+#
+# The LCA / Brightway stack (brightway2, ecoinvent, the Brightway project) is
+# NOT listed here — it belongs to the generic compute in ../lca/ and is pinned
+# in ../lca/requirements.txt.
+#
+# This connector is pure Python (no Aspen COM, no COMSOL): there is NO pywin32
+# dependency, and it runs on any OS.
+
+jsonschema>=4.0          # MANDATORY: validates the instance against schema-data.json
+pandas>=1.5              # MANDATORY: loads the measured batch data (CSV / XLSX / records)
+openpyxl>=3.1            # reading .xlsx batch-data files AND writing the .xlsx result

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://biospace.eu/sces/schema_comsol.json",
+  "$id": "https://biospace.eu/sces/schema-comsol.json",
   "title": "SCES COMSOL pilot configuration",
-  "description": "General JSON schema for a COMSOL-based pilot in the bi0SpaCE SCES component (Deliverable D3.3) — e.g. bioplastic pilot. The twin of schema_aspen.json: a pilot fills ONE instance; the generic SCES_COMSOL_Connector reads it to run the COMSOL model, extract the outputs, and hand them to the generic LCA_compute, which imports the pilot LCI model (run.lci_model), builds the inventory and runs the LCIA + CE. COMSOL is driven in BATCH mode (comsolbatch.exe, NO LiveLink): the connector sets the model parameters on the command line, COMSOL writes a CSV, the connector reads the requested columns. The LCA MODEL itself (foreground system, ecoinvent datasets, functional unit, transport) lives in the pilot LCI model, NOT in this file. The ONLY structural differences vs schema_aspen.json are: aspen_model_file -> comsol_model_file + comsol_run (how comsolbatch is called); aspen_inputs -> comsol_inputs (model parameters passed via -pname/-plist); aspen_nodes -> comsol_outputs (read from the exported CSV by column).",
+  "description": "General JSON schema for a COMSOL-based pilot in the bi0SpaCE SCES component. The twin of schema-aspen.json: a pilot fills ONE instance; the generic sces-comsol-connector reads it to run the COMSOL model, extract the outputs, and hand them to the generic lca-compute, which imports the pilot LCI model (run.lci_model), builds the inventory and runs the LCIA + CE. COMSOL is driven in BATCH mode (comsolbatch.exe, NO LiveLink): the connector sets the model parameters on the command line, COMSOL writes a CSV, the connector reads the requested columns. The LCA MODEL itself (foreground system, ecoinvent datasets, functional unit, transport) lives in the pilot LCI model, NOT in this file. The ONLY structural differences vs schema-aspen.json are: aspen_model_file -> comsol_model_file + comsol_run (how comsolbatch is called); aspen_inputs -> comsol_inputs (model parameters passed via -pname/-plist); aspen_nodes -> comsol_outputs (read from the exported CSV by column).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -26,9 +26,9 @@
     },
     "pilot": {
       "type": "string",
-      "description": "Pilot / company name.",
+      "description": "Pilot identifier — a generic product/process label, not a company name.",
       "examples": [
-        "bioplastic pilot"
+        "Bioplastic producer"
       ]
     },
     "provenance": {
@@ -50,7 +50,7 @@
     },
     "fair": {
       "type": "object",
-      "description": "Optional FAIR publication settings for the result dataset (bi0SpaCE DMP D1.5 section 2.5). Overrides the LCA_compute defaults. 'access' should reflect the pilot's data sensitivity: research/technical data -> 'open'; end-user / commercial data -> 'restricted' or 'metadata-only'. Confirm per pilot before deposit.",
+      "description": "Optional FAIR publication settings for the result dataset (bi0SpaCE DMP D1.5 section 2.5). Overrides the lca-compute defaults. 'access' should reflect the pilot's data sensitivity: research/technical data -> 'open'; end-user / commercial data -> 'restricted' or 'metadata-only'. Confirm per pilot before deposit.",
       "additionalProperties": false,
       "properties": {
         "access": {
@@ -141,14 +141,14 @@
         },
         "lci_model": {
           "type": "string",
-          "description": "Module name of the pilot-specific LCI model that the generic LCA_compute imports and calls build() on (the pilot's ecoinvent datasets, functional unit and CE maths live there).",
+          "description": "Module name of the pilot-specific LCI model that the generic lca-compute imports and calls build() on (the pilot's ecoinvent datasets, functional unit and CE maths live there).",
           "examples": [
-            "LCI_model_bioplastic"
+            "lci-model-bioplastic"
           ]
         },
         "electricity_mix": {
           "type": "object",
-          "description": "OPTIONAL foreground electricity mix for a pilot whose LCI model builds a custom grid mix. Shares are fractions; grid is the remainder (1 - wind - pv). Not used by bioplastic pilot (single Swiss grid dataset); present for consistency with the Aspen and data schemas. Keep real shares in the pilot's private instance.",
+          "description": "OPTIONAL foreground electricity mix for a pilot whose LCI model builds a custom grid mix. Shares are fractions; grid is the remainder (1 - wind - pv); present for consistency with the Aspen and data schemas. Keep real shares in the pilot's private instance.",
           "additionalProperties": false,
           "properties": {
             "wind": {
@@ -171,7 +171,7 @@
     },
     "comsol_run": {
       "type": "object",
-      "description": "How the connector calls COMSOL in BATCH mode (no LiveLink), mirroring the manual comsolbatch command: comsolbatch.exe -inputfile <model> -job <job> -pname <names> -plist \"<values>\" -nosave -batchlog <log>. The connector builds -pname / -plist from comsol_inputs. These paths are machine-specific (set on the pilot's / Rami's machine).",
+      "description": "How the connector calls COMSOL in BATCH mode (no LiveLink), mirroring the manual comsolbatch command: comsolbatch.exe -inputfile <model> -job <job> -pname <names> -plist \"<values>\" -nosave -batchlog <log>. The connector builds -pname / -plist from comsol_inputs. These paths are machine-specific.",
       "additionalProperties": false,
       "required": [
         "exe",
@@ -217,7 +217,7 @@
     },
     "lca_script": {
       "type": "object",
-      "description": "The script the connector calls after extraction. With the split LCI/LCA design this is the generic LCA_compute.py; the pilot-specific model is named in run.lci_model.",
+      "description": "The script the connector calls after extraction. With the split LCI/LCA design this is the generic lca-compute.py; the pilot-specific model is named in run.lci_model.",
       "additionalProperties": false,
       "required": [
         "file"
@@ -227,7 +227,7 @@
           "type": "string",
           "description": "Path/name of the script the connector calls (the generic compute).",
           "examples": [
-            "LCA_compute.py"
+            "lca-compute.py"
           ]
         },
         "entry_function": {
@@ -305,7 +305,7 @@
     },
     "comsol_outputs": {
       "type": "array",
-      "description": "Outputs the connector reads from the EXPORTED CSV (comsol_run.result_csv) after each run and hands to the pilot LCI model as RAW values. COMSOL's batch CSV has no reliable header, so each output is read by 1-based COLUMN INDEX (the order the model's Export node writes). Several entries may share a 'flow' (summed). The production basis is the reserved flow '__basis__'. ALL per-functional-unit normalisation and unit conversion happen in the pilot LCI model, NOT here. NOTE for bioplastic pilot: the specific energies (Emech, Eheat) are already per-kg (kWh/kg) — the LCI model multiplies by the functional unit mass; the connector only reads them raw.",
+      "description": "Outputs the connector reads from the EXPORTED CSV (comsol_run.result_csv) after each run and hands to the pilot LCI model as RAW values. COMSOL's batch CSV has no reliable header, so each output is read by 1-based COLUMN INDEX (the order the model's Export node writes). Several entries may share a 'flow' (summed). The production basis is the reserved flow '__basis__'. ALL per-functional-unit normalisation and unit conversion happen in the pilot LCI model, NOT here. NOTE for bioplastic producer: the specific energies (Emech, Eheat) are already per-kg (kWh/kg) — the LCI model multiplies by the functional unit mass; the connector only reads them raw.",
       "minItems": 1,
       "items": {
         "type": "object",
@@ -335,7 +335,7 @@
           },
           "source": {
             "type": "string",
-            "description": "OPTIONAL. Name of the model file (single run) or sweep CSV (design space) this flow is read from, as keyed in top-level 'comsol_models' or in 'sweep.sources'. Omit when there is a single source, or set a top-level 'default_source'. For the bioplastic pilot viscous-dissipation split: __basis__ and elec_mech -> the VD-on source, heat_thermal -> the VD-off source."
+            "description": "OPTIONAL. Name of the model file (single run) or sweep CSV (design space) this flow is read from, as keyed in top-level 'comsol_models' or in 'sweep.sources'. Omit when there is a single source, or set a top-level 'default_source'. For the bioplastic viscous-dissipation split: __basis__ and elec_mech -> the VD-on source, heat_thermal -> the VD-off source."
           },
           "name": {
             "type": "string",
@@ -364,7 +364,7 @@
           },
           "semanticId": {
             "type": "string",
-            "description": "OPTIONAL. AAS semanticId linking this flow to the SSF controlled vocabulary (WP5/T5.5); an IRI or IRDI. Left empty until the vocabulary is fixed."
+            "description": "OPTIONAL. AAS semanticId linking this flow. Left empty until the vocabulary is fixed."
           }
         }
       }
@@ -419,7 +419,7 @@
     },
     "comsol_models": {
       "type": "object",
-      "description": "OPTIONAL. Named COMSOL model files for a SINGLE RUN when different flows must be read from different model files (e.g. the bioplastic pilot viscous-dissipation split: a VD-on file for the throughput and mechanical energy, a VD-off file for the heater energy). Each key is a source name referenced by comsol_outputs[].source. When absent, the single legacy comsol_model_file + comsol_run.result_csv is used (unchanged behaviour).",
+      "description": "OPTIONAL. Named COMSOL model files for a SINGLE RUN when different flows must be read from different model files (e.g. the bioplastic viscous-dissipation split: a VD-on file for the throughput and mechanical energy, a VD-off file for the heater energy). Each key is a source name referenced by comsol_outputs[].source. When absent, the single legacy comsol_model_file + comsol_run.result_csv is used (unchanged behaviour).",
       "minProperties": 1,
       "additionalProperties": {
         "type": "object",
@@ -559,12 +559,12 @@
     },
     "design_space": {
       "type": "object",
-      "description": "OPTIONAL. Present (and non-empty) for a design-space / OPTIMIZATION sweep (bioplastic pilot Case 3, Task 3.4): the connector runs COMSOL once per grid point. Absent or empty => a single run using the comsol_inputs values as-is. The twin of the Aspen design_space, with 'comsol_param' in place of 'aspen_path'.",
+      "description": "OPTIONAL. Present (and non-empty) for a design-space sweep: the connector runs COMSOL once per grid point. Absent or empty => a single run using the comsol_inputs values as-is. The twin of the Aspen design_space, with 'comsol_param' in place of 'aspen_path'.",
       "additionalProperties": false,
       "properties": {
         "parameters": {
           "type": "array",
-          "description": "What to vary. A parameter with no comsol_param is a 'driver' that only feeds lookup / derived / model below. For bioplastic pilot: speed and DT_heat.",
+          "description": "What to vary. A parameter with no comsol_param is a 'driver' that only feeds lookup / derived / model below. For bioplastic: speed and DT_heat.",
           "items": {
             "type": "object",
             "additionalProperties": false,

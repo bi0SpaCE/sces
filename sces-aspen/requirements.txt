@@ -1,0 +1,17 @@
+# SCES Aspen connector — runtime dependencies (the connector only).
+#
+# The LCA / Brightway stack (brightway2, ecoinvent, the Brightway project) is
+# NOT listed here — it belongs to the generic compute in ../lca/ and is pinned
+# in ../lca/requirements.txt. Keeping each folder's requirements scoped means a
+# user who only wants to run the connector installs only what the connector needs.
+
+jsonschema>=4.0          # MANDATORY: validates the instance against schema-aspen.json
+openpyxl>=3.1            # Excel (.xlsx) result output
+
+# Aspen Plus COM automation — Windows only. The connector imports win32com
+# (part of pywin32) to drive Aspen; it will not run without it on Windows, and
+# is not needed (and not installable) off Windows.
+pywin32>=306 ; platform_system == "Windows"
+
+# Optional: only used as a CSV fallback if openpyxl is unavailable.
+pandas>=1.5

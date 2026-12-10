@@ -1,13 +1,17 @@
-# SCES — Python packages (bi0SpaCE D3.3)
+# SCES — Python packages (bi0SpaCE D3.3), umbrella list for the whole service.
 # Tested in the conda environment "bw2_env", Python 3.10.19.
 # See SOFTWARE_VERSIONS.md for the full tested environment, the process
 # simulators (Aspen Plus, COMSOL) and the background database (ecoinvent).
+#
+# Each component folder also has a SCOPED requirements.txt for installing just
+# that part: lca/ (the Brightway stack), sces-aspen/, sces-comsol/, sces-data/
+# (each connector's own dependencies).
 
 brightway2==2.4.7         # LCA engine (pulls bw2data, bw2io, numpy, scipy)
 bw2calc==1.8.2            # LCIA calculation
 jsonschema==4.25.0        # mandatory instance validation
-openpyxl==3.1.5           # Excel output
-pandas==2.3.3             # optional: CSV fallback output
+openpyxl==3.1.5           # Excel output; also reads .xlsx batch-data files
+pandas==2.3.3             # required by the data connector; CSV fallback for the others
 
 # Aspen connector only (Windows + Aspen Plus): COM automation
 pywin32==311; sys_platform == "win32"

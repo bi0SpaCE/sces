@@ -1,0 +1,16 @@
+# SCES COMSOL connector — runtime dependencies (the connector only).
+#
+# The LCA / Brightway stack (brightway2, ecoinvent, the Brightway project) is
+# NOT listed here — it belongs to the generic compute in ../lca/ and is pinned
+# in ../lca/requirements.txt.
+#
+# COMSOL itself is NOT a Python package: the connector drives comsolbatch.exe
+# through subprocess, so COMSOL Multiphysics (with a batch licence) must be
+# installed separately. See SOFTWARE_VERSIONS.md. Unlike the Aspen connector,
+# there is NO pywin32 dependency (no COM automation).
+
+jsonschema>=4.0          # MANDATORY: validates the instance against schema-comsol.json
+openpyxl>=3.1            # Excel (.xlsx) result output
+
+# Optional: only used as a CSV fallback if openpyxl is unavailable.
+pandas>=1.5

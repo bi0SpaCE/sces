@@ -5,7 +5,7 @@ bi0SpaCE sustainability and circularity estimation service
 [![Data: CC BY 4.0](https://img.shields.io/badge/data-CC%20BY%204.0-2B3752.svg)](https://creativecommons.org/licenses/by/4.0/)
 [![DOI](https://img.shields.io/badge/DOI-pending-lightgrey.svg)](https://doi.org/)
 
-<!-- TODO: confirm the code licence and add the Zenodo DOI badge once minted. -->
+<!-- TODO: add the Zenodo DOI badge once minted. -->
 
 The Sustainability and Circularity Estimation Service (SCES) computes the environmental and
 circularity indicators of a bio-based production process, **per production batch**, in a form that can
@@ -23,8 +23,8 @@ serves every pilot, regardless of the software or the modelling approach used to
 
 This repository holds the SCES component of the bi0SpaCE project (Horizon Europe, Task 3.3), delivered
 with deliverable **D3.3 Data-driven LCA & CE modelling framework** (Technical University of Denmark /
-Aarhus University, M24). The optimisation-under-uncertainty component (Task 3.4, OptiUncertainty) is a
-separate component and is documented in its own repository.
+Aarhus University, M24). The optimisation-under-uncertainty component (Task 3.4) is a separate component
+and is documented in its own repository.
 
 ---
 
@@ -38,7 +38,7 @@ separate component and is documented in its own repository.
 6. [Outputs: the result](#outputs-the-result)
 7. [How SCES works](#how-sces-works)
 8. [Pilots](#pilots)
-9. [Validation and reference checks](#validation-and-reference-checks)
+9. [Examples and reference checks](#examples-and-reference-checks)
 10. [Adding a new pilot or connector](#adding-a-new-pilot-or-connector)
 11. [Requirements and software versions](#requirements-and-software-versions)
 12. [Limits and correct use](#limits-and-correct-use)
@@ -64,85 +64,91 @@ Batch Digital Twin, which supplies the per-batch description and receives the in
 
 ## Repository layout
 
+SCES is organised as one **generic assessment engine** plus one **connector folder per modelling
+approach**. The pilot-specific files (LCI models, filled instances, simulation models and example
+results) are **not** stored in this repository — they are deposited per pilot on Zenodo, and each
+`example-*/` folder holds a short README with the link.
+
 ```
 .
 ├── README.md                     this file
 ├── LICENSE
-├── requirements.txt              Python packages for SCES
+├── pipeline.txt                  plain-text data-flow diagram
+├── requirements.txt              umbrella package list for the whole service
+├── SOFTWARE_VERSIONS.md          exact tested environment
 │
-├── connectors/
-│   ├── SCES_Aspen_Connector.py   generic connector for Aspen Plus pilots (COM automation)
-│   ├── SCES_COMSOL_Connector.py  generic connector for COMSOL pilots (comsolbatch, no LiveLink)
-│   └── SCES_Data_Connector.py    generic connector for data-driven (measured) pilots
+├── lca/                          generic assessment engine (pilot-agnostic)
+│   ├── lca-compute.py            Brightway2, EF 3.1 + ISO 59020
+│   ├── README.md
+│   └── requirements.txt
 │
-├── schemas/
-│   ├── schema_aspen.json         JSON schema for an Aspen-based pilot instance
-│   ├── schema_comsol.json        JSON schema for a COMSOL-based pilot instance
-│   └── schema_data.json          JSON schema for a data-driven pilot instance
+├── sces-aspen/                   connector for Aspen Plus pilots (COM automation)
+│   ├── sces-aspen-connector.py
+│   ├── schema-aspen.json
+│   ├── README.md · requirements.txt · SOFTWARE_VERSIONS.md
+│   ├── example-paperboard/       README → Zenodo deposit
+│   └── example-boiler/           README → Zenodo deposit
 │
-├── LCA_compute.py                generic assessment engine (Brightway2, EF 3.1 + ISO 59020)
+├── sces-comsol/                  connector for COMSOL pilots (comsolbatch, no LiveLink)
+│   ├── sces-comsol-connector.py
+│   ├── schema-comsol.json
+│   ├── README.md · requirements.txt · SOFTWARE_VERSIONS.md
+│   └── example-bioplastic/       README → Zenodo deposit
 │
-├── lci_models/
-│   ├── LCI_model_paperboard.py      pilot LCI model — paperboard (Aspen)
-│   ├── LCI_model_hotwater.py     pilot LCI model — hot water supply (Aspen)
-│   ├── LCI_model_bioplastic.py     pilot LCI model — seaweed bioplastic (COMSOL)
-│   └── LCI_model_beverage.py      pilot LCI model — beverage (data-driven)   [in progress]
-│
-├── examples/
-│   ├── paperboard.json              example single-batch instance
-│   ├── paperboard_designspace.json  example design-space sweep instance
-│   ├── hotwater.json
-│   └── bioplastic.json
-│
-└── docs/
-    └── figure2_sces_architecture.png   architecture figure (see "How SCES works")
+└── sces-data/                    connector for data-driven (measured) pilots
+    ├── sces-data-connector.py
+    ├── schema-data.json
+    ├── README.md · requirements.txt · SOFTWARE_VERSIONS.md
+    └── example-beverage/         README → Zenodo deposit
 ```
 
-<!-- TODO: align the file names and folder structure with the actual repository (the pilot
-     LCI model module named in each instance's run.lci_model must match the file here). -->
+The pilot LCI model named in each instance's `run.lci_model` (e.g. `lci-model-paperboard`) lives in that
+pilot's Zenodo deposit, alongside the filled instance; the connector imports it from the instance's
+folder at run time.
 
 ## Quick start: the offline self-test
 
-Every connector has an offline self-test that exercises the extraction, grouping and inventory logic with
-canned values, so the plumbing can be checked **without Aspen, without COMSOL and without a Brightway
-project**. This is the fastest way to confirm an installation.
+The Aspen and COMSOL connectors each have an offline self-test that exercises the extraction, grouping and
+inventory logic with canned values, so the plumbing can be checked **without Aspen, without COMSOL and
+without a Brightway project**. The self-test needs an example instance, which lives in the pilot's Zenodo
+deposit (see the `example-*/README.md`).
 
 ```bash
 python -m venv sces-env
 source sces-env/bin/activate          # Windows: sces-env\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-# offline plumbing check (no Aspen, no Brightway)
-python connectors/SCES_Aspen_Connector.py examples/paperboard.json --self-test
+# download a pilot's Zenodo deposit (see sces-aspen/example-paperboard/README.md), then:
+python sces-aspen/sces-aspen-connector.py paperboard-example.json --self-test
 ```
 
-The self-test opens a stand-in session that returns fixed node values, runs the extraction and the inventory
-build, and prints the raw inventory. It does not call the LCA engine.
+The self-test opens a stand-in session that returns fixed node values, runs the extraction and the
+inventory build, and prints the raw inventory. It does not call the assessment engine. The data connector
+has no `--self-test`; use `--inventory-only` to print the inventory it builds from the measured data.
 
 ## Running SCES
 
 A real run needs the pilot's model (or data), a Brightway2 project with the background database, and the
-pilot LCI model named in the instance.
+pilot LCI model named in the instance. Each connector is called the same way, against its own schema:
 
 ```bash
 # single batch — one real batch described by one instance
-python connectors/SCES_Aspen_Connector.py examples/paperboard.json --schema schemas/schema_aspen.json
+python sces-aspen/sces-aspen-connector.py paperboard-example.json --schema sces-aspen/schema-aspen.json
 
 # design-space sweep — the instance carries a non-empty design_space block
-python connectors/SCES_Aspen_Connector.py examples/paperboard_designspace.json --schema schemas/schema_aspen.json
+python sces-aspen/sces-aspen-connector.py paperboard-example-designspace.json --schema sces-aspen/schema-aspen.json
 
 # extraction only — open the model, run, print the raw inventory, no LCA
-python connectors/SCES_Aspen_Connector.py examples/paperboard.json --inventory-only
+python sces-aspen/sces-aspen-connector.py paperboard-example.json --inventory-only
 ```
 
-The COMSOL and data-driven connectors are called the same way, each against its own schema
-(`schema_comsol.json`, `schema_data.json`). SCES can be run in two modes, told apart by the instance:
+SCES can be run in two modes, told apart by the instance:
 
 - **Single batch** — the instance describes one production batch and SCES returns one result. This is the
   mode used to generate the indicators reported in the DPP.
-- **Design-space sweep** — the instance defines a design space (process parameters and the ranges of values
-  they may take); SCES runs the model once per combination and returns a result for every point. The
-  generation of these results is performed by SCES; the optimisation that builds on them is Task 3.4.
+- **Design-space sweep** — the instance defines a design space (process parameters and the ranges of
+  values they may take); SCES runs the model once per combination and returns a result for every point.
+  These results are the input to the separate optimisation-under-uncertainty component.
 
 ## Inputs: the JSON instance and schema
 
@@ -155,9 +161,9 @@ Common fields (all variants):
 | Field | Meaning |
 |---|---|
 | `schema_version` | version of the schema the instance was written against |
-| `pilot` | pilot / company name |
+| `pilot` | a generic product/process label (not a company name) |
 | `run` | Brightway project, ecoinvent version and system model, LCIA method, and the pilot LCI model to use |
-| `lca_script` | the generic compute entry point (`LCA_compute.py`) |
+| `lca_script` | the generic compute entry point (`lca-compute.py`) |
 | `ce_indicators` | the ISO 59020 indicators to compute, each flagged applicable or not for this pilot |
 | `provenance` *(optional)* | who prepared the instance and from what data (traceability for the DPP) |
 | `fair` *(optional)* | FAIR publication settings for the result dataset (access, licence, data type) |
@@ -170,9 +176,10 @@ Connector-specific part:
 | COMSOL | `comsol_model_file` + `comsol_run` | `comsol_inputs` | `comsol_outputs` (exported CSV) |
 | Data-driven | `data` (file or records) | — | `flows` (data columns) |
 
-Each output flow carries its **direction** relative to the system boundary (`input`, `output`, `internal`),
-which is the basis for the circular-economy in/out accounting. The production basis of the batch is marked
-by the reserved flow `__basis__` (Aspen/COMSOL) or the `data.production` block (data-driven).
+Each output flow carries its **direction** relative to the system boundary (`input`, `output`,
+`internal`), which is the basis for the circular-economy in/out accounting. The production basis of the
+batch is marked by the reserved flow `__basis__` (Aspen/COMSOL) or the `data.production` block
+(data-driven).
 
 > **Note.** The functional unit, the per-unit normalisation and the links to the background datasets are
 > defined in the **pilot LCI model**, not in the instance. The instance describes the batch and the run;
@@ -191,80 +198,83 @@ The result contains:
 
 Each applicable indicator is either computed or, when its input data are missing, reported as
 not-computed, so that any gap remains visible rather than being silently dropped. A design-space sweep
-writes one result per point (a per-month Excel plus a JSON list of every point's full result).
+writes one result per point (an Excel plus a JSON list of every point's full result).
 
 ## How SCES works
 
 ```
 Batch DT ──▶ JSON instance ──▶ connector ──▶ standardised inventory ──▶ pilot LCI model ──▶ assessment engine ──▶ results ──▶ Batch DT
-                               (per simulator)   (common interface)      (pilot-specific)    (generic)            (JSON + Excel)
+                               (per approach)   (common interface)      (pilot-specific)    (generic)            (JSON + Excel)
 ```
 
-![SCES architecture](docs/figure2_sces_architecture.png)
+See `pipeline.txt` for the full plain-text data-flow diagram.
 
-1. **Connector** — the only part that depends on how the process is represented. The Aspen connector drives
-   the model through a live connection; the COMSOL connector runs it as a single batch job and reads the
-   exported CSV; the data-driven connector loads the measured batch data. In every case it returns raw
-   values, without unit conversion or normalisation. One connector serves every pilot of its type.
+1. **Connector** — the only part that depends on how the process is represented. The Aspen connector
+   drives the model through a live connection; the COMSOL connector runs it as a single batch job and
+   reads the exported CSV; the data-driven connector loads the measured batch data. In every case it
+   returns raw values, without unit conversion or normalisation. One connector serves every pilot of its
+   type.
 2. **Standardised inventory** — the common interface. A simulator-agnostic set of named flows, each with
    its raw value and direction, plus the production basis. Everything downstream of it is independent of
    the originating software.
 3. **Pilot LCI model** — the only pilot-specific part of the computation. It turns the raw flows into a
    complete life cycle inventory: unit conversions, normalisation to the functional unit, and the links to
    the ecoinvent background datasets. It also prepares the raw quantities the circularity indicators need.
-4. **Assessment engine** (`LCA_compute.py`) — identical for every pilot. It writes the foreground to
-   Brightway2, runs the life cycle impact assessment (EF 3.1), and applies the ISO 59020 formulas to obtain
-   the circularity indicators from the same inventory.
+4. **Assessment engine** (`lca-compute.py`) — identical for every pilot. It writes the foreground to
+   Brightway2, runs the life cycle impact assessment (EF 3.1), and applies the ISO 59020 formulas to
+   obtain the circularity indicators from the same inventory.
 
 ## Pilots
 
+Four pilots are implemented, one per modelling approach. They are referred to by a generic
+product/process label rather than a company name.
+
 | Pilot | Sector | Modelling approach | Connector | Status |
 |---|---|---|---|---|
-| paperboard pilot | Paperboard | Physics-based (Aspen Plus) | Aspen | Implemented |
-| hot-water pilot | Hot water supply | Physics-based (Aspen Plus) | Aspen | Implemented |
-| bioplastic pilot | Seaweed bioplastic | Physics-based (COMSOL) | COMSOL | Implemented |
-| beverage pilot | Beverage | Data-driven (measured) | Data-driven | In progress |
+| Paperboard producer | Recycled paperboard | Physics-based (Aspen Plus) | Aspen | Implemented |
+| Heat supplier | Power-to-heat (electric boiler) | Physics-based (Aspen Plus) | Aspen | Implemented |
+| Bioplastic producer | Seaweed-based bioplastic | Physics-based (COMSOL) | COMSOL | Implemented |
+| Beverage producer | Beverage | Data-driven (measured) | Data-driven | Implemented |
 
-## Validation and reference checks
+## Examples and reference checks
 
 SCES is a modelling and assessment pipeline rather than a predictive model, so it is checked by
 reproducible reference runs rather than by an error table:
 
-- the connector **self-test** reproduces a fixed raw inventory from canned values (no Aspen, no Brightway);
-- each implemented pilot has a **known-good reference result** (impacts and circularity indicators for a
-  reference batch) that a run should reproduce for the same instance and background database.
-
-<!-- TODO: add the reference instance + expected values per pilot, as a small table or a tests/ folder. -->
+- the connector **self-test** reproduces a fixed raw inventory from canned values (no Aspen, no COMSOL,
+  no Brightway);
+- each pilot has a **worked example** — a filled instance plus a known-good reference result (impacts and
+  circularity indicators) — deposited on Zenodo, which a run should reproduce for the same instance and
+  background database. See each `sces-*/example-*/README.md` for the deposit and the run command.
 
 ## Adding a new pilot or connector
 
 The architecture is designed to be extended without touching the assessment engine.
 
 - **A new pilot on an existing connector** needs only (1) a filled JSON instance against the relevant
-  schema and (2) a pilot LCI model (`LCI_model_<pilot>.py`) that maps the standardised inventory onto the
+  schema and (2) a pilot LCI model (`lci-model-<pilot>.py`) that maps the standardised inventory onto the
   foreground inventory, functional unit and background datasets. Nothing in the connector or the engine
   changes.
 - **A new connector** (a new simulator) needs a connector that reads its own schema variant, runs the
-  model, and returns a standardised inventory in the common form. Everything downstream is reused unchanged.
+  model, and returns a standardised inventory in the common form. Everything downstream is reused
+  unchanged.
 
 ## Requirements and software versions
 
 SCES runs on **Python 3.10** (CPU only). The exact tested versions are pinned in
-[`requirements.txt`](requirements.txt) and documented in
-[`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md). The main dependencies are:
+[`requirements.txt`](requirements.txt) (an umbrella list for the whole service) and documented in
+[`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md). Each component folder also carries a **scoped**
+`requirements.txt` for installing just that connector. The main dependencies are:
 
 | Software | Use |
 |---|---|
 | brightway2 / bw2calc | LCA engine and LCIA |
 | ecoinvent (3.5, cutoff) | background database (user-provided, see licence) |
 | jsonschema | mandatory instance validation |
-| openpyxl | Excel output |
-| pandas *(optional)* | CSV fallback output |
+| openpyxl | Excel output (and reading `.xlsx` batch data) |
+| pandas | required by the data connector; CSV fallback output for the others |
 | pywin32 | **Aspen only** — COM automation (Windows + Aspen Plus) |
 | COMSOL (`comsolbatch`) | **COMSOL only** — batch execution (no LiveLink) |
-
-Install the Python packages into a fresh environment (the tested setup is a conda environment with
-Python 3.10):
 
 ```bash
 pip install -r requirements.txt
@@ -275,14 +285,15 @@ See [`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md) for the full environment, the
 
 ## Limits and correct use
 
-- The **Aspen** connector requires Windows with Aspen Plus installed and uses COM automation; it cannot run
-  on a machine without Aspen.
+- The **Aspen** connector requires Windows with Aspen Plus installed and uses COM automation; it cannot
+  run on a machine without Aspen.
 - The **COMSOL** connector drives the model through `comsolbatch` (no LiveLink) and reads the CSV the model
   exports; the model's Export node must be configured to write that file.
+- The **data-driven** connector is pure Python and runs on any OS; it reads measured data and launches no
+  external program.
 - **ecoinvent is not included** and must be installed into the user's own Brightway2 project (see Licence).
-- The **Batch Digital Twin interface** is specified but **not yet implemented**; it is the intended mode of
-  integration, not a working component of this release.
-- The **beverage** data-driven pilot is in progress and not yet validated.
+- The **Batch Digital Twin interface** is specified but **not yet implemented**; it is the intended mode
+  of integration, not a working component of this release.
 - The assessment boundary is **cradle-to-gate**; outflow-side circularity indicators are out of scope.
 
 ## How to cite
@@ -299,7 +310,7 @@ The circularity indicators follow:
 
 ## Licence and third-party content
 
-- **Code:** Apache License 2.0, see [LICENSE](LICENSE). <!-- TODO: confirm -->
+- **Code:** Apache License 2.0, see [LICENSE](LICENSE).
 - **Result datasets:** CC BY 4.0.
 - **ecoinvent:** licensed third-party database, **not redistributed** with this repository. Users must hold
   their own ecoinvent licence and import it into their Brightway2 project.

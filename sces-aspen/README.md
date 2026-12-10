@@ -1,135 +1,165 @@
-# SCES Aspen Connector
+# SCES — Aspen connector
 
-This folder contains the Aspen Plus integration for the Sustainability and
-Circularity Estimation Service (SCES). The connector reads a validated JSON
-instance, opens and runs an Aspen Plus model, extracts process inventory
-flows, and passes those raw flows to the generic LCA calculation component.
+Generic connector for **Aspen Plus–based pilots** in the bi0SpaCE SCES
+component (Sustainability and Circularity Estimation Service), Deliverable
+**D3.3 — Data-driven LCA & CE modelling framework**.
 
-The connector is generic: pilot-specific LCA conversion, functional-unit
-normalisation, background datasets, LCIA, and circularity calculations remain
-in the LCI/LCA model referenced by the input instance.
+One connector serves every Aspen pilot; nothing in it is pilot-specific. The
+pilot-specific parts — the Aspen model, the LCI model, the filled instance and
+the example results — are **not** in this repository. They are deposited on
+Zenodo, one deposit per pilot (see `example-paperboard/` and
+`example-boiler/`).
 
-## Contents
+---
 
-| File | Description |
-| --- | --- |
-| `sces-aspen-connector.py` | Connector implementation and command-line entry point. |
-| `schema-aspen.json` | JSON Schema used to validate Aspen pilot configuration instances. |
+## What this folder contains
 
-## Processing flow
+| File | Purpose |
+|------|---------|
+| `sces-aspen-connector.py` | The connector. Reads a JSON instance, drives Aspen, extracts the raw inventory, and hands it to the generic LCA compute. |
+| `schema-aspen.json` | JSON Schema the instance is validated against. A pilot fills one instance of this schema. |
+| `requirements.txt` | Python dependencies for the connector only. |
+| `SOFTWARE_VERSIONS.md` | Exact Aspen / OS / Python versions the connector was tested with. |
+| `example-paperboard/` | Zenodo link + run notes for the paperboard example. |
+| `example-boiler/` | Zenodo link + run notes for the heat-supplier (electric boiler) example. |
 
-1. Load a pilot JSON instance.
-2. Validate it against `schema-aspen.json`.
-3. Open the configured Aspen `.bkp` model through COM automation.
-4. Set the configured `aspen_inputs`.
-5. Run the Aspen simulation.
-6. Read the configured `aspen_nodes`.
-7. Group node values by flow name. The reserved `__basis__` flow represents
-   the production basis.
-8. Pass the raw inventory to the configured LCA entry point.
-9. Write JSON and tabular results.
+---
 
-The connector only extracts and groups Aspen values. Unit conversion,
-stoichiometric calculations, per-functional-unit normalisation, background
-process selection, LCIA, and circularity calculations are handled elsewhere.
+## Where the connector sits in the pipeline
 
-## Run modes
+```
+JSON instance (schema-aspen.json)
+        │
+        ▼
+sces-aspen-connector.py
+   open Aspen → set inputs → run → read nodes → raw inventory
+        │
+        ▼
+../lca/lca-compute.py        (generic, pilot-agnostic)
+   imports the pilot LCI model named in run.lci_model
+        │
+        ▼
+lci-model-<pilot>.py         (per-FU normalisation, background system, CE maths)
+        │
+        ▼
+result  →  timestamped JSON + Excel
+```
 
-### Single batch
+The connector does **no** unit conversion or normalisation. It only reads
+Aspen nodes and groups them by flow. All per–functional-unit normalisation,
+unit/stoichiometric conversion, the background (ecoinvent) system and the
+circular-economy indicator maths live in the **pilot LCI model**; the LCIA and
+CE computation live in the generic `lca-compute`.
 
-When `design_space` is absent or empty, the instance describes a real batch.
-The `batch_start` and `batch_stop` timestamps are used to derive the batch
-duration and UTC month. By default, `aspen_inputs` are interpreted as
-per-batch totals and converted to per-hour rates; setpoints such as
-temperature and pressure are not divided.
+---
 
-### Design-space sweep
+## Running an example needs two sources
 
-When `design_space` is non-empty, the connector evaluates the configured
-parameter combinations. Each point is run in a fresh Aspen session, and the
-results are written as a JSON result set and an Excel training file. This mode
-is intended for design-space exploration and optimisation workflows rather
-than a Batch Digital Twin production run.
+Because the pilot-specific files are on Zenodo, a run assembles material from
+**two** places:
 
-### Offline self-test
+- **this repository (GitHub):** `sces-aspen-connector.py`, `schema-aspen.json`
+  and `../lca/lca-compute.py`;
+- **the pilot's Zenodo deposit:** `lci-model-<pilot>.py`, the Aspen `.bkp`
+  model, the filled `<pilot>-example.json` instance and the example results.
 
-`--self-test` uses a fake Aspen session with canned values. It checks instance
-validation, input handling, node extraction, grouping, and inventory creation
-without requiring Aspen Plus or a Brightway project.
+Put the instance and its `lci-model-<pilot>.py` **in the same folder** — the
+connector adds the instance's folder to `sys.path`, so `lca-compute` can import
+the pilot LCI model from there. Each `example-*/README.md` gives the exact
+steps.
 
-## Input schema
+---
 
-An Aspen instance normally contains:
+## Prerequisites
 
-- `schema_version` and `pilot` metadata
-- `run` settings, including the Brightway project, ecoinvent version,
-  system model, LCIA method, and pilot LCI model
-- `aspen_model_file`, the path to the Aspen `.bkp` file
-- `lca_script`, the generic LCA calculation entry point
-- `batch` metadata for a single-batch run
-- `aspen_inputs`, the Aspen tree nodes to set
-- `aspen_nodes`, the Aspen tree nodes to read
-- `ce_indicators`, the circularity indicators applicable to the pilot
-- optional provenance, FAIR metadata, report outputs, and design-space settings
+- **Windows + Aspen Plus** — the connector drives Aspen through COM
+  (`pywin32`). It will not run on Linux/macOS. Tested with Aspen Plus V14; see
+  `SOFTWARE_VERSIONS.md`.
+- **A Brightway2 project** with the `biosphere3` database, an ecoinvent
+  background and the LCIA methods already imported. Setting this up is a
+  one-time step described in `../lca/README.md`.
+- Python 3.12 and the packages in `requirements.txt`.
 
-The schema requires strict validation and rejects unknown properties. For a
-single-batch run, `batch.batch_start` and `batch.batch_stop` are required. A
-non-empty `design_space` switches validation and execution to sweep mode.
+```bash
+pip install -r requirements.txt
+```
+
+---
 
 ## Usage
 
-Run commands from this directory or provide absolute paths:
-
 ```bash
-# Single-batch run
-python sces-aspen-connector.py /path/to/instance.json \
-  --schema schema-aspen.json
+# 1. Offline plumbing check — no Aspen, no Brightway (canned node values).
+python sces-aspen-connector.py <pilot>-example.json --self-test
 
-# Design-space sweep
-python sces-aspen-connector.py /path/to/design-space.json \
-  --schema schema-aspen.json
+# 2. Extraction only — open Aspen, run, print the raw inventory; no LCA.
+python sces-aspen-connector.py <pilot>-example.json --inventory-only
 
-# Extract and print the raw inventory without running LCA
-python sces-aspen-connector.py /path/to/instance.json \
-  --inventory-only
-
-# Offline plumbing check
-python sces-aspen-connector.py /path/to/instance.json \
-  --self-test
+# 3. Full run — Aspen + LCA, writes a timestamped JSON + Excel.
+python sces-aspen-connector.py <pilot>-example.json --schema schema-aspen.json
 ```
 
-By default, output files use a `<pilot>_SCES_results` prefix in the instance
-directory. Use `--out` to provide a different output prefix.
+The schema is found automatically if `schema-aspen.json` sits next to the
+instance or next to the connector; otherwise pass `--schema`.
 
-Single runs write JSON and, when the optional tabular dependencies are
-available, Excel or CSV output. Sweep runs write a JSON file containing
-results and failures, plus an Excel training file.
+### Two run modes
 
-## Requirements
+The connector picks the mode from the instance's `design_space` block:
 
-- Python 3.10 or later is recommended by the repository environment.
-- `jsonschema` is required for instance validation.
-- `openpyxl` is used for Excel output.
-- `pandas` provides the CSV fallback for single-run output.
-- Real Aspen execution requires Windows, Aspen Plus, and `pywin32`.
-- A Brightway project and the configured pilot LCI model are required for
-  full LCA execution.
+- **`design_space` absent or empty → single batch run.** The normal "run only
+  the SCES component" path: a single real batch (timestamps come from the Batch
+  DT), one LCA, one timestamped JSON + Excel.
+- **`design_space` non-empty → design-space sweep.** The parameter grid is
+  expanded and each point gets a fresh Aspen session (cold start + Reinit),
+  its own run, extraction and LCA. Failed points are logged and skipped so the
+  sweep continues. Output is one Excel (one sheet per month) plus a JSON list
+  of every point's full result.
 
-Install the repository dependencies from the project root:
+---
 
-```bash
-python -m pip install -r ../requirements.txt
-```
+## Filling the schema (overview)
 
-The offline self-test does not require Aspen Plus or Brightway, but it does
-require the Python dependencies needed to load and validate the instance.
+`schema-aspen.json` is self-documenting (every field has a `description`). The
+main blocks:
 
-## Important limitations
+- **`pilot`** — a generic product/process label, **not** a company name.
+- **`run`** — Brightway project, ecoinvent version + system model, LCIA method
+  (`EF v3.1` default, `ReCiPe 2016 … midpoint` supported), and `lci_model`
+  (the pilot LCI module name, e.g. `lci-model-paperboard`).
+- **`aspen_model_file`** — path to the `.bkp`.
+- **`lca_script`** — the generic compute to call (`lca-compute.py`).
+- **`aspen_inputs`** — nodes to set before the run (with optional
+  min/max/allowed bounds).
+- **`aspen_nodes`** — nodes to read after the run, grouped by `flow`; the
+  production basis is the reserved flow `__basis__`. `direction`
+  (input/output/internal) feeds the CE in/out classification.
+- **`ce_indicators`** — the ISO 59020:2024 indicators to compute and whether
+  each applies to this pilot.
+- **`batch`** — Batch DT timestamps (required for a single batch run only).
+- **`design_space`** / **`report_outputs`** — only for a design-space sweep.
+- **`fair`** — publication settings for the result dataset (Zenodo access
+  mode, licence, keywords). Set `access` to match the pilot's data sensitivity.
 
-- Aspen COM automation is Windows-specific.
-- The `.bkp` model path and Aspen node paths must exist and match the model.
-- The connector does not perform pilot-specific LCA or circularity modelling.
-- A missing Aspen node is treated as an error; a resolved node with a zero or
-  empty value may represent a legitimate zero flow.
-- Design-space sweep failures are recorded and skipped so the remaining
-  parameter points can continue.
+---
+
+## Output
+
+Each run writes **new, timestamped** files (never overwrites a previous run):
+
+- `<pilot>_SCES_results_<YYYYmmdd_HHMMSS>.json` — the full result(s).
+- `<pilot>_SCES_results_<YYYYmmdd_HHMMSS>.xlsx` — a readable vertical results
+  sheet (run info, impacts, CE indicators).
+
+A design-space sweep instead writes a sweep Excel (one sheet per month) and a
+JSON list of all points.
+
+---
+
+## Repository context
+
+This folder is one component of the **`sces-service`** repository. The generic
+LCA compute it calls lives in the sibling `../lca/` folder. The COMSOL- and
+data-based pilots have their own connector folders (`sces-comsol/`,
+`sces-data/`) built the same way.
+
+Part of bi0SpaCE (Horizon Europe), Deliverable D3.3.

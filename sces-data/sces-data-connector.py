@@ -1,14 +1,14 @@
 """
-SCES_Data_Connector.py
+sces-data-connector.py
 ======================
 
-Generic connector for DATA-DRIVEN pilots in the bi0SpaCE SCES component
-(Deliverable D3.3) — e.g. beverage pilot. One connector serves every data-driven
+Generic connector for DATA-DRIVEN pilots in the bi0SpaCE SCES component.
+One connector serves every data-driven
 pilot; nothing here is pilot-specific.
 
 What it does
 ------------
-1. Reads a pilot's JSON instance (the filled `schema_data.json`).
+1. Reads a pilot's JSON instance (the filled `schema-data.json`).
 2. Loads the pilot's measured batch data (a .csv/.xlsx file, or records
    embedded in the JSON).
 3. Builds a RAW inventory, following `data.mode`:
@@ -52,10 +52,10 @@ The pilot script must expose an entry function (default name "run"):
 Usage
 -----
     # Validate + build inventories + run the LCA script:
-    python SCES_Data_Connector.py beverage.json --schema schema_data.json
+    python sces-data-connector.py beverage-example.json --schema schema-data.json
 
     # Test WITHOUT the LCA script (print the raw inventories + basis only):
-    python SCES_Data_Connector.py beverage.json --inventory-only
+    python sces-data-connector.py beverage-example.json --inventory-only
 """
 
 from __future__ import annotations
@@ -72,9 +72,9 @@ from datetime import datetime, timedelta, timezone
 from jsonschema import Draft202012Validator   # hard dependency: schema validation is mandatory
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-log = logging.getLogger("SCES_Data_Connector")
+log = logging.getLogger("sces-data-connector")
 
-DEFAULT_SCHEMA = "schema_data.json"
+DEFAULT_SCHEMA = "schema-data.json"
 
 
 # ---------------------------------------------------------------------------
@@ -137,7 +137,7 @@ def validate_instance(instance, schema_path):
 
 
 # xs:dateTime edge-case helpers (W3C XML Schema Part 2, section 3.2.7 -- the
-# datatype the Fraunhofer Batch DT uses for batch timestamps).
+# datatype the Batch DT uses for batch timestamps).
 _H24_RE = re.compile(r"T24:00:00(?:\.0+)?")           # end-of-day 24:00:00 -> next day 00:00
 _LEAP_RE = re.compile(r"(T\d{2}:\d{2}):60(?:\.\d+)?")  # leap second :60 -> clamp to :59
 
@@ -397,8 +397,8 @@ def load_lca_entry(instance, instance_dir):
     if not os.path.isfile(path):
         raise SCESConnectorError(f"LCA script not found: {path}")
 
-    # Make the instance directory importable so the generic LCA_compute can
-    # import the pilot LCI model named in run.lci_model (e.g. LCI_model_beverage).
+    # Make the instance directory importable so the generic lca-compute can
+    # import the pilot LCI model named in run.lci_model (e.g. lci-model-beverage).
     if instance_dir not in sys.path:
         sys.path.insert(0, instance_dir)
 
@@ -596,8 +596,14 @@ def _write_results_excel(results, path, pilot):
 
 def _save_results(rows, pilot, instance_dir, out_prefix):
     """JSON (full, verbatim) + a clean VERTICAL Excel, one column per
-    (batch x scenario). CSV is kept only as a fallback if openpyxl is missing."""
-    prefix = out_prefix or os.path.join(instance_dir, f"{pilot}_SCES_results")
+    (batch x scenario). Each run writes a NEW timestamped pair (never overwrites
+    the previous), matching the Aspen/COMSOL connectors. CSV is kept only as a
+    fallback if openpyxl is missing."""
+    if out_prefix:
+        prefix = out_prefix
+    else:
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        prefix = os.path.join(instance_dir, f"{pilot}_SCES_results_{stamp}")
     results = [r["_result"] for r in rows]
     # JSON (full, verbatim results)
     with open(prefix + ".json", "w", encoding="utf-8") as fh:
@@ -626,10 +632,10 @@ def main(argv=None):
         description="SCES generic connector for data-driven pilots (D3.3)."
     )
     parser.add_argument("instance", help="Path to the pilot JSON instance.")
-    parser.add_argument("--schema", help="Path to schema_data.json for validation.")
+    parser.add_argument("--schema", help="Path to schema-data.json for validation.")
     parser.add_argument("--inventory-only", action="store_true",
                         help="Build and print per-FU inventories; do not call the LCA script.")
-    parser.add_argument("--out", help="Output path prefix (default: <pilot>_SCES_results).")
+    parser.add_argument("--out", help="Output path prefix (default: <pilot>_SCES_results_<timestamp>).")
     args = parser.parse_args(argv)
 
     try:

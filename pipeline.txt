@@ -11,7 +11,7 @@ Legend:  (pilot-specific)   (simulator-specific)   (generic)   [external / not s
           v                                                        |
    JSON INSTANCE  ------------------------------------------------>+
    one per batch; conforms to one of three schema variants
-   (schema_aspen.json / schema_comsol.json / schema_data.json)
+   (schema-aspen.json / schema-comsol.json / schema-data.json)
           |
           v
    CONNECTOR                                             (simulator-specific; one per tool, reused across pilots)
@@ -25,13 +25,13 @@ Legend:  (pilot-specific)   (simulator-specific)   (generic)   [external / not s
    named flows + direction (input / output / internal) + production basis
           |
           v
-   PILOT LCI MODEL  (LCI_model_<pilot>)                 (pilot-specific)
+   PILOT LCI MODEL  (lci-model-<pilot>)                 (pilot-specific)
      - unit conversion and normalisation to the functional unit
      - links each foreground flow to a background dataset  <----  ecoinvent  [user-provided, not shipped]
      - prepares the raw quantities for the circularity indicators
           |
           v
-   ASSESSMENT ENGINE  (LCA_compute.py)                  (generic - identical for every pilot)
+   ASSESSMENT ENGINE  (lca-compute.py)                  (generic - identical for every pilot)
      - writes the foreground to Brightway2
      - LCIA with EF 3.1  -> 16 environmental impact categories
      - ISO 59020 formulas -> the applicable circularity indicators
@@ -46,4 +46,5 @@ Legend:  (pilot-specific)   (simulator-specific)   (generic)   [external / not s
 Two run modes (told apart by the instance):
 
    single batch          one instance                 -> one result        (the DPP reporting mode)
-   design-space sweep    instance with a design_space -> one result/point  (feeds Task 3.4, OptiUncertainty)
+   design-space sweep    instance with a design_space -> one result/point  (input to the separate
+                                                                             optimisation-under-uncertainty component)

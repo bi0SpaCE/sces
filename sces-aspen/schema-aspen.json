@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://biospace.eu/sces/schema_aspen.json",
+  "$id": "https://biospace.eu/sces/schema-aspen.json",
   "title": "SCES Aspen pilot configuration",
-  "description": "General JSON schema for an Aspen-based pilot in the bi0SpaCE SCES component (Deliverable D3.3). A pilot fills ONE instance of this schema; the generic SCES_Aspen_Connector reads it to open the Aspen model, set inputs, run the simulation, extract the inventory, and hand it to the generic LCA_compute, which imports the pilot LCI model (run.lci_model), builds the inventory and runs the LCIA + CE. The LCA MODEL itself (foreground system, ecoinvent datasets, boiler/flare logic, transport) lives in that pilot LCI model, NOT in this file.",
+  "description": "General JSON schema for an Aspen-based pilot in the bi0SpaCE SCES component (Deliverable D3.3). A pilot fills ONE instance of this schema; the generic sces-aspen-connector reads it to open the Aspen model, set inputs, run the simulation, extract the inventory, and hand it to the generic lca-compute, which imports the pilot LCI model (run.lci_model), builds the inventory and runs the LCIA + CE. The LCA MODEL itself (foreground system, ecoinvent datasets) lives in that pilot LCI model, NOT in this file.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -17,7 +17,7 @@
   ],
   "allOf": [
     {
-      "$comment": "Two run types. A non-empty design_space => OPTIMIZATION / design-space sweep (a simulation, NOT sent by the Batch DT): the batch block and its timestamps are not required. Absent or empty design_space => a REAL batch from the Batch DT: the batch block with batch_start + batch_stop is required.",
+      "$comment": "Two run types. A non-empty design_space => a design-space sweep (a simulation, NOT sent by the Batch DT): the batch block and its timestamps are not required. Absent or empty design_space => a REAL batch from the Batch DT: the batch block with batch_start + batch_stop is required.",
       "if": {
         "required": [
           "design_space"
@@ -55,10 +55,10 @@
     },
     "pilot": {
       "type": "string",
-      "description": "Pilot / company name.",
+      "description": "Pilot identifier — a generic product/process label, not a company name.",
       "examples": [
-        "paperboard pilot",
-        "hot-water pilot"
+        "Paperboard",
+        "Electric boiler"
       ]
     },
     "provenance": {
@@ -80,7 +80,7 @@
     },
     "fair": {
       "type": "object",
-      "description": "Optional FAIR publication settings for the result dataset (bi0SpaCE DMP D1.5 section 2.5). Overrides the LCA_compute defaults. 'access' should reflect the pilot's data sensitivity: research/technical data -> 'open'; end-user / commercial data -> 'restricted' or 'metadata-only'. Confirm per pilot before deposit.",
+      "description": "Optional FAIR publication settings for the result dataset (bi0SpaCE DMP D1.5 section 2.5). Overrides the lca-compute defaults. 'access' should reflect the pilot's data sensitivity: research/technical data -> 'open'; end-user / commercial data -> 'restricted' or 'metadata-only'. Confirm per pilot before deposit.",
       "additionalProperties": false,
       "properties": {
         "access": {
@@ -171,15 +171,15 @@
         },
         "lci_model": {
           "type": "string",
-          "description": "Module name of the pilot-specific LCI model that the generic LCA_compute imports and calls build() on (e.g. the pilot's ecoinvent datasets and CE maths live there).",
+          "description": "Module name of the pilot-specific LCI model that the generic lca-compute imports and calls build() on (e.g. the pilot's ecoinvent datasets and CE maths live there).",
           "examples": [
-            "LCI_model_paperboard",
-            "LCI_model_hotwater"
+            "lci-model-paperboard",
+            "lci-model-boiler"
           ]
         },
         "electricity_mix": {
           "type": "object",
-          "description": "OPTIONAL foreground electricity mix for pilots whose LCI model builds a custom grid mix (e.g. hot-water pilot). Shares are fractions; grid is the remainder (1 - wind - pv). When omitted, the pilot LCI model uses its own default. Keep the real shares in the pilot's private instance; the published/example instance carries a generic mix.",
+          "description": "OPTIONAL foreground electricity mix for pilots whose LCI model builds a custom grid mix (e.g. Electric boiler). Shares are fractions; grid is the remainder (1 - wind - pv). When omitted, the pilot LCI model uses its own default. Keep the real shares in the pilot's private instance; the published/example instance carries a generic mix.",
           "additionalProperties": false,
           "properties": {
             "wind": {
@@ -202,7 +202,7 @@
     },
     "lca_script": {
       "type": "object",
-      "description": "The script the connector calls after extraction. With the split LCI/LCA design this is the generic LCA_compute.py; the pilot-specific model is named in run.lci_model.",
+      "description": "The script the connector calls after extraction. With the split LCI/LCA design this is the generic lca-compute.py; the pilot-specific model is named in run.lci_model.",
       "additionalProperties": false,
       "required": [
         "file"
@@ -212,7 +212,7 @@
           "type": "string",
           "description": "Path/name of the script the connector calls (the generic compute).",
           "examples": [
-            "LCA_compute.py"
+            "lca-compute.py"
           ]
         },
         "entry_function": {
@@ -223,7 +223,7 @@
     },
     "batch": {
       "type": "object",
-      "description": "Per-batch metadata from the Batch DT (Fraunhofer), for a REAL batch run. It carries the batch id and the batch's start/stop timestamps (ISO-8601 UTC); the connector DERIVES the duration (batch_stop - batch_start) and the month (the UTC month of batch_start, used by the pilot LCI model to pick the seasonal electricity background). Duration and month are never written here by hand. REQUIRED for a real batch run (enforced by the top-level conditional); NOT used for an OPTIMIZATION run (a non-empty design_space), which is a simulation sweep with no Batch DT clock.",
+      "description": "Per-batch metadata from the Batch DT, for a REAL batch run. It carries the batch id and the batch's start/stop timestamps (ISO-8601 UTC); the connector DERIVES the duration (batch_stop - batch_start) and the month (the UTC month of batch_start, used by the pilot LCI model to pick the seasonal electricity background). Duration and month are never written here by hand. REQUIRED for a real batch run (enforced by the top-level conditional); NOT used for a design-space sweep (a non-empty design_space), which is a simulation sweep with no Batch DT clock.",
       "additionalProperties": false,
       "properties": {
         "batch_id": {
@@ -246,7 +246,7 @@
             "per_hour"
           ],
           "default": "per_batch",
-          "description": "How the aspen_inputs values are given. 'per_batch' (the default for a real batch run): per-batch TOTALS, which the connector divides by the batch duration (batch_stop - batch_start) to get the per-hour rate Aspen expects; setpoints (temperature, pressure, dimensionless) are never divided. 'per_hour': rates used as-is, no division — this is what an OPTIMIZATION run uses, where aspen_inputs are swept rates/setpoints and there is no batch duration."
+          "description": "How the aspen_inputs values are given. 'per_batch' (the default for a real batch run): per-batch TOTALS, which the connector divides by the batch duration (batch_stop - batch_start) to get the per-hour rate Aspen expects; setpoints (temperature, pressure, dimensionless) are never divided. 'per_hour': rates used as-is, no division — this is what a design-space sweep uses, where aspen_inputs are swept rates/setpoints and there is no batch duration."
         }
       }
     },
@@ -342,7 +342,7 @@
           },
           "semanticId": {
             "type": "string",
-            "description": "OPTIONAL. AAS semanticId linking this flow to the controlled vocabulary / ontology (SSF, per WP5/T5.5). It is an ExternalReference/GlobalReference value: an IRI (e.g. 'https://.../ontology#ElectricalEnergy') or an IRDI (e.g. ECLASS '0173-1#02-BAA120#008'). Left empty until SSF/Fraunhofer assign the per-property terms; the format may be tightened to a pattern once their vocabulary is fixed."
+            "description": "OPTIONAL. AAS semanticId linking this flow. Left empty until the vocabulary is fixed"
           }
         }
       }
@@ -397,7 +397,7 @@
     },
     "report_outputs": {
       "type": "array",
-      "description": "OPTIONAL. Extra per-point quantities written as columns in the design-space sweep output (e.g. quality constraints like moisture and impurity). Only read during an OPTIMIZATION run (non-empty design_space); ignored on a single batch run. Each item is EITHER a direct Aspen node (give 'aspen_path') OR a formula over earlier items and the production basis (give 'expression'; the reserved name 'basis' is the per-hour production rate). Nodes are read first, then formulas evaluated, so a formula may reference any node 'name' above it and 'basis'.",
+      "description": "OPTIONAL. Extra per-point quantities written as columns in the design-space sweep output (e.g. quality constraints like moisture and impurity). Only read during a design-space sweep (non-empty design_space); ignored on a single batch run. Each item is EITHER a direct Aspen node (give 'aspen_path') OR a formula over earlier items and the production basis (give 'expression'; the reserved name 'basis' is the per-hour production rate). Nodes are read first, then formulas evaluated, so a formula may reference any node 'name' above it and 'basis'.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -447,7 +447,7 @@
     },
     "design_space": {
       "type": "object",
-      "description": "OPTIONAL. Present (and non-empty) only for an exploratory design-space / OPTIMIZATION sweep (Case 3, Task 3.4) — NOT sent by the Batch DT. A non-empty design_space marks an OPTIMIZATION run: the batch block and its timestamps are NOT required, and aspen_inputs are read as per_hour rates (used as-is, not divided). Absent or empty => a REAL single batch run (batch block with batch_start/batch_stop required).",
+      "description": "OPTIONAL. Present (and non-empty) only for an exploratory design-space sweep — NOT sent by the Batch DT. A non-empty design_space marks a design-space sweep: the batch block and its timestamps are NOT required, and aspen_inputs are read as per_hour rates (used as-is, not divided). Absent or empty => a REAL single batch run (batch block with batch_start/batch_stop required).",
       "additionalProperties": false,
       "properties": {
         "parameters": {

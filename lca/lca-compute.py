@@ -1,10 +1,10 @@
-# LCA_compute.py
+# lca-compute.py
 # ==============
-# GENERIC LCA computation for the bi0SpaCE SCES component (D3.3).
+# GENERIC LCA computation for the bi0SpaCE SCES component.
 #
 # This file is pilot-agnostic. It contains NO pilot knowledge, NO ecoinvent
 # names, NO stoichiometry. It takes a finished Life Cycle Inventory (built by
-# a pilot-specific LCI_model_<pilot>.py) and performs only the pure
+# a pilot-specific lci-model-<pilot>.py) and performs only the pure
 # calculation:
 #   1. write the foreground database to Brightway,
 #   2. run the LCIA across the selected method (EF v3.1 -> 16 categories),
@@ -20,9 +20,9 @@
 # the JSON via an optional meta["fair"] block (access in particular should be
 # set per pilot: research/technical data -> open, end-user data -> restricted).
 #
-# SPLIT (agreed with Dev, Nov 2026):
-#   LCI_model_<pilot>.build(inventory, scenario, meta) -> LCI   (pilot-specific)
-#   LCA_compute.compute(LCI)                           -> result (this file)
+# SPLIT:
+#   pilot LCI model (lci-model-<pilot>.py) build(inventory, scenario, meta) -> LCI
+#   lca-compute.py compute(LCI)                         -> result (this file)
 #
 # HAND-OFF OBJECT (the LCI it consumes)
 # -------------------------------------
@@ -88,7 +88,7 @@ def _select_methods(family):
         # SCES scope: MIDPOINT only (comparable with the EF/PEF anchor).
         if "endpoint" in low:
             raise ValueError(
-                "LCA_compute: ReCiPe endpoint is out of scope for SCES; only "
+                "lca-compute: ReCiPe endpoint is out of scope for SCES; only "
                 "midpoint is supported (e.g. 'ReCiPe 2016 v1.03, midpoint (H)').")
         level = "midpoint"                                               # fixed: midpoint only
         persp = ("(i)" if ("(i)" in low or "individualist" in low)
@@ -102,13 +102,13 @@ def _select_methods(family):
                and (("no lt" in m[0].lower()) == no_lt)]
         if not sel:
             raise ValueError(
-                "LCA_compute: no ReCiPe methods matched family '{}'. "
+                "lca-compute: no ReCiPe methods matched family '{}'. "
                 "Available ReCiPe families: {}".format(
                     family, sorted({m[0] for m in bd.methods if "recipe" in m[0].lower()})))
         return sel
 
     raise ValueError(
-        "LCA_compute: unsupported LCIA method family '{}'. Implemented: "
+        "lca-compute: unsupported LCIA method family '{}'. Implemented: "
         "'EF v3.1' (default) and 'ReCiPe' (e.g. 'ReCiPe 2016 v1.03, midpoint (H)').".format(family))
 
 
@@ -351,15 +351,15 @@ def compute(lci, meta=None):
 
 def run(inventory, scenario=None, meta=None):
     """Connector entry point. Imports the pilot LCI model named in
-    meta['run']['lci_model'] (e.g. 'LCI_model_paperboard'), builds the LCI,
+    meta['run']['lci_model'] (e.g. 'lci-model-paperboard'), builds the LCI,
     then computes. Keeps the connector's single-call contract:
         run(inventory, scenario, meta) -> {impacts, ce, ...}"""
     meta = meta or {}
     lci_model_name = (meta.get("run", {}) or {}).get("lci_model")
     if not lci_model_name:
         raise ValueError(
-            "LCA_compute.run: meta['run']['lci_model'] must name the pilot "
-            "LCI model module (e.g. 'LCI_model_paperboard').")
+            "lca-compute.run: meta['run']['lci_model'] must name the pilot "
+            "LCI model module (e.g. 'lci-model-paperboard').")
     lci_model = importlib.import_module(lci_model_name)
     lci = lci_model.build(inventory, scenario, meta)
     return compute(lci, meta)
