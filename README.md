@@ -7,23 +7,23 @@ bi0SpaCE sustainability and circularity estimation service
 
 <!-- TODO: add the Zenodo DOI badge once minted. -->
 
-The Sustainability and Circularity Estimation Service (SCES) computes the environmental and
-circularity indicators of a bio-based production process, **per production batch**, in a form that can
-be reported in a Digital Product Passport (DPP). It takes a structured, per-batch description of a
-process as input and returns, for that batch:
+The bi0SpaCE Sustainability and Circularity Estimation Service (SCES) computes relevant environmental sustainability and
+circular economy indicators for a bio-based production process, **per production batch**, in a form that can
+be reported in associated Digital Product Passports (DPPs). It takes a structured, per-batch description of a
+process as an input and returns, for that batch:
 
-- the environmental impacts for the 16 Environmental Footprint (EF 3.1) categories,
-- the circularity indicators of ISO 59020:2024 that apply to the pilot,
-- a FAIR metadata header that makes each result self-describing.
+- environmental impact indicator results for the 16 Environmental Footprint (EF 3.1) categories,
+- relevant circular economy indicators based on ISO 59020:2024,
+- a FAIR-compliant metadata header that makes each result self-describing.
 
-Its central design principle is the **separation of the process representation from the impact
+The central design principle in SCES is the **separation of  process representation from impact
 assessment**. The output of any simulation or data-driven model is first converted into a *standardised
-inventory*, which is then processed by a single, common assessment engine. The same engine therefore
-serves every pilot, regardless of the software or the modelling approach used to describe its process.
+inventory*, which is then processed by a common assessment engine. The same engine can be adapted to
+to different bio-based processes, regardless of the software or the modelling approach used to describe its process.
 
 This repository holds the SCES component of the bi0SpaCE project (Horizon Europe, Task 3.3), delivered
-with deliverable **D3.3 Data-driven LCA & CE modelling framework** (Technical University of Denmark /
-Aarhus University, M24). The optimisation-under-uncertainty component (Task 3.4) is a separate component
+within deliverable **D3.3 Data-driven LCA & CE modelling framework** (Technical University of Denmark /
+Aarhus University). The optimisation-under-uncertainty component (Task 3.4) is a separate component
 and is documented in its own repository.
 
 ---
@@ -51,23 +51,23 @@ and is documented in its own repository.
 ## What SCES is for
 
 A central objective of bi0SpaCE WP3 is to give bio-based industries practical tools for measuring and
-improving the sustainability and circularity of their products at the level of individual production
-batches, so that this information can be attached to the corresponding DPP. In practice, the operational
+improving the environmental sustainability and circularity of their products at the level of individual production
+batches, so that this information can be attached to a corresponding DPP. In practice, the operational
 data available from a production line are rarely sufficient or directly usable for a complete
-environmental and circularity assessment: some inventory flows are not measured, and others depend on
-process conditions that vary from one batch to the next.
+environmental sustainability and circularity assessment: some inventory flows are not measured, and others depend on
+process conditions that can vary from one batch to the next.
 
-SCES bridges this gap. It turns the available operational data — directly, or through a physics-based or
+SCES seeks to bridges this gap. It turns the available operational data — directly, or through a physics-based or
 data-driven model — into a consistent life cycle inventory, and from that inventory it computes the
-environmental and circularity indicators for the batch. In routine operation it is driven by the
-Batch Digital Twin, which supplies the per-batch description and receives the indicators in return.
+environmental sustainability and circularity indicators for the batch. SCES can be  driven by the
+bi0SpaCE Batch Digital Twin, which supplies the per-batch description and receives the computed indicators in return.
 
 ## Repository layout
 
 SCES is organised as one **generic assessment engine** plus one **connector folder per modelling
-approach**. The pilot-specific files (LCI models, filled instances, simulation models and example
-results) are **not** stored in this repository — they are deposited per pilot on Zenodo, and each
-`example-*/` folder holds a short README with the link.
+approach**. The pilot-specific files (life cycle inventory models, filled instances, simulation models and example
+results) are **not** stored in this repository — they are deposited on Zenodo.  Each
+`example-*/` folder holds a short README with the corresponding Zenodo link.
 
 ```
 .
@@ -102,16 +102,11 @@ results) are **not** stored in this repository — they are deposited per pilot 
     └── example-beverage/         README → Zenodo deposit
 ```
 
-The pilot LCI model named in each instance's `run.lci_model` (e.g. `lci-model-paperboard`) lives in that
-pilot's Zenodo deposit, alongside the filled instance; the connector imports it from the instance's
-folder at run time.
+The pilot life cycle inventory (LCI) model referenced by each instance's `run.lci_model` (e.g. `lci-model-paperboard`) resides within the same Zenodo deposit as the populated instance; the connector resolves and imports this model from the local instance directory at runtime."
 
 ## Quick start: the offline self-test
 
-The Aspen and COMSOL connectors each have an offline self-test that exercises the extraction, grouping and
-inventory logic with canned values, so the plumbing can be checked **without Aspen, without COMSOL and
-without a Brightway project**. The self-test needs an example instance, which lives in the pilot's Zenodo
-deposit (see the `example-*/README.md`).
+Both the Aspen and COMSOL connectors include an offline self-test suite that validates extraction, grouping, and inventory logic using predefined mock inputs, enabling verification of the data pipeline **without active Aspen, COMSOL, or Brightway dependencies**. Execution requires a reference instance archived within the pilot's Zenodo deposit (see the `example-*/README.md`).
 
 ```bash
 python -m venv sces-env
@@ -128,8 +123,8 @@ has no `--self-test`; use `--inventory-only` to print the inventory it builds fr
 
 ## Running SCES
 
-A real run needs the pilot's model (or data), a Brightway2 project with the background database, and the
-pilot LCI model named in the instance. Each connector is called the same way, against its own schema:
+Executing a run requires the pilot's model (or data), a Brightway2 project with the background database, and the
+pilot LCI model named in the instance. Connectors share a consistent invocation pattern tailored to each connector's schema:
 
 ```bash
 # single batch — one real batch described by one instance
@@ -142,10 +137,10 @@ python sces-aspen/sces-aspen-connector.py paperboard-example-designspace.json --
 python sces-aspen/sces-aspen-connector.py paperboard-example.json --inventory-only
 ```
 
-SCES can be run in two modes, told apart by the instance:
+SCES can be run in two modes, differentiated by the following instances:
 
-- **Single batch** — the instance describes one production batch and SCES returns one result. This is the
-  mode used to generate the indicators reported in the DPP.
+- **Single batch** — the instance describes one production batch and SCES returns one result. This 
+  mode generates the relevant indicators for reporting in a DPP.
 - **Design-space sweep** — the instance defines a design space (process parameters and the ranges of
   values they may take); SCES runs the model once per combination and returns a result for every point.
   These results are the input to the separate optimisation-under-uncertainty component.
@@ -190,11 +185,11 @@ batch is marked by the reserved flow `__basis__` (Aspen/COMSOL) or the `data.pro
 Each run produces a result for the batch, written both as a **JSON file** and as an **Excel spreadsheet**.
 The result contains:
 
-- the environmental impacts for the 16 EF 3.1 categories, each with its unit,
-- the applicable ISO 59020 circularity indicators, each with its unit,
-- a FAIR metadata header: project and grant agreement number, the tool and method used, the ecoinvent
-  version and system model, the data licence and access level, and the information that identifies the
-  batch and the run (batch identifier, pilot, functional unit, generation time).
+- the environmental impact indicator results for the 16 EF 3.1 categories, each with its unit,
+- the applicable ISO 59020 circular economy indicators, each with its unit,
+- a FAIR-compliant metadata header: project and grant agreement number, the tool and method used, the 
+  ecoinvent version and system model, the data licence and access level, and the information that identifies 
+  the batch and the run (batch identifier, pilot, functional unit, generation time).
 
 Each applicable indicator is either computed or, when its input data are missing, reported as
 not-computed, so that any gap remains visible rather than being silently dropped. A design-space sweep
@@ -209,25 +204,27 @@ Batch DT ──▶ JSON instance ──▶ connector ──▶ standardised inve
 
 See `pipeline.txt` for the full plain-text data-flow diagram.
 
-1. **Connector** — the only part that depends on how the process is represented. The Aspen connector
-   drives the model through a live connection; the COMSOL connector runs it as a single batch job and
-   reads the exported CSV; the data-driven connector loads the measured batch data. In every case it
-   returns raw values, without unit conversion or normalisation. One connector serves every pilot of its
-   type.
-2. **Standardised inventory** — the common interface. A simulator-agnostic set of named flows, each with
-   its raw value and direction, plus the production basis. Everything downstream of it is independent of
-   the originating software.
-3. **Pilot LCI model** — the only pilot-specific part of the computation. It turns the raw flows into a
-   complete life cycle inventory: unit conversions, normalisation to the functional unit, and the links to
-   the ecoinvent background datasets. It also prepares the raw quantities the circularity indicators need.
-4. **Assessment engine** (`lca-compute.py`) — identical for every pilot. It writes the foreground to
+1. **Connector** — connects the process simulation to inventory estimation. it depends on how a process
+   is represented. For example, the Aspen connector drives the model through a live connection with ASPEN
+   Plus; the COMSOL connector runs COMSOL Multiphysics as a single batch job and reads the exported CSV;
+   the data-driven connector loads the measured batch data. In every case it returns raw values, without
+   unit conversion or normalisation. Each connector serves a specific type of simulation software.
+3. **Standardised inventory** —  a simulation-agnostic set of named flows, each specifying the flow
+   type, value and direction (input/output), plus the production basis. Everything downstream of it
+   is independent of the originating software.
+5. **Pilot LCI model** — the pilot-specific part of the computation which turns the raw flows into a
+   complete life cycle inventory model: unit conversions, normalisation to the functional unit, and
+   the links to the ecoinvent background datasets. It also prepares the raw quantities the
+   circular economy indicators need.
+7. **Assessment engine** (`lca-compute.py`) — identical for each case. It writes the foreground to
    Brightway2, runs the life cycle impact assessment (EF 3.1), and applies the ISO 59020 formulas to
    obtain the circularity indicators from the same inventory.
 
 ## Pilots
 
-Four pilots are implemented, one per modelling approach. They are referred to by a generic
-product/process label rather than a company name.
+As a demonstration of the SCES, four pilot-relevant cases are implemented, one per modelling approach. 
+Note that they do not model the exact processes/products from the bi0SpaCE pilots (for confidentiality
+reasons). Rather they represent generic products/processes relevant to specific industry sectors.
 
 | Pilot | Sector | Modelling approach | Connector | Status |
 |---|---|---|---|---|
@@ -238,23 +235,22 @@ product/process label rather than a company name.
 
 ## Examples and reference checks
 
-SCES is a modelling and assessment pipeline rather than a predictive model, so it is checked by
+SCES is a modelling and assessment pipeline rather than a predictive model, so it is validated by
 reproducible reference runs rather than by an error table:
 
-- the connector **self-test** reproduces a fixed raw inventory from canned values (no Aspen, no COMSOL,
-  no Brightway);
+- the connector **self-test** reproduces a fixed raw inventory from synthetic values (independent of
+  Aspen, COMSOL, and Brightway);
 - each pilot has a **worked example** — a filled instance plus a known-good reference result (impacts and
   circularity indicators) — deposited on Zenodo, which a run should reproduce for the same instance and
   background database. See each `sces-*/example-*/README.md` for the deposit and the run command.
 
 ## Adding a new pilot or connector
 
-The architecture is designed to be extended without touching the assessment engine.
+The architecture is designed to be extended without needing to modify the assessment engine.
 
-- **A new pilot on an existing connector** needs only (1) a filled JSON instance against the relevant
+- **A new pilot on an existing connector** needs (1) a filled JSON instance against the relevant
   schema and (2) a pilot LCI model (`lci-model-<pilot>.py`) that maps the standardised inventory onto the
-  foreground inventory, functional unit and background datasets. Nothing in the connector or the engine
-  changes.
+  foreground inventory, functional unit and background datasets. 
 - **A new connector** (a new simulator) needs a connector that reads its own schema variant, runs the
   model, and returns a standardised inventory in the common form. Everything downstream is reused
   unchanged.
@@ -300,11 +296,10 @@ See [`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md) for the full environment, the
 
 Please cite the deliverable and, once minted, the SCES dataset:
 
-> bi0SpaCE (2026). *D3.3 Data-driven LCA & CE modelling framework.* Horizon Europe project 101182453.
+> Pitsios M., & Ramanujan D., (2026). bi0SpaCE Sustainability and Circularity Estimation Service: D3.3 Data-driven
+  LCA & CE modelling framework. `https://cordis.europa.eu/project/id/101182453/results`. 
 
-> bi0SpaCE (2026). *SCES — Sustainability and Circularity Estimation Service* (Version 1.0) [Software/Data set]. Zenodo. <!-- TODO: add DOI -->
-
-The circularity indicators follow:
+The circular economy indicators follow:
 
 > International Organization for Standardization (2024). *ISO 59020:2024 — Circular economy — Measuring and assessing circularity performance.*
 
