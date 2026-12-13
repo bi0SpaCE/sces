@@ -296,7 +296,7 @@ See [`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md) for the full environment, the
 
 Please cite the deliverable and, once minted, the SCES dataset:
 
-> Pitsios M., & Ramanujan D., (2026). bi0SpaCE Sustainability and Circularity Estimation Service: D3.3 Data-driven
+> Pitsios M. & Ramanujan D. (2026). bi0SpaCE Sustainability and Circularity Estimation Service: D3.3 Data-driven
   LCA & CE modelling framework. `https://cordis.europa.eu/project/id/101182453/results`. 
 
 The circular economy indicators follow:
