@@ -6,7 +6,7 @@ Data-driven LCA & CE modelling framework**. The data-driven sibling of the Aspen
 and COMSOL connectors: it reads **measured batch data** (not a simulation).
 
 One connector serves every data-driven pilot; nothing in it is pilot-specific.
-The pilot-specific parts — the LCI model, the filled instance and the example
+The pilot-specific parts — the LCI model, the completed instance and the example
 results — are **not** in this repository. They are deposited on Zenodo, one
 deposit per pilot (see `example-beverage/`).
 
@@ -62,7 +62,7 @@ The connector reads `data.mode` from the instance:
 
 A pilot can also list **`scenarios`** (named background mixes, e.g. electricity
 mixes); the connector runs one result per batch × scenario. The scenario names
-are *defined* in the pilot LCI model — only the selection lives in the instance.
+are *defined* in the pilot LCI model — only the selection is specified in the instance.
 
 ---
 
@@ -73,7 +73,7 @@ Because the pilot-specific files are on Zenodo, a run assembles material from
 
 - **this repository (GitHub):** `sces-data-connector.py`, `schema-data.json`
   and `../lca/lca-compute.py`;
-- **the pilot's Zenodo deposit:** `lci-model-<pilot>.py`, the filled
+- **the pilot's Zenodo deposit:** `lci-model-<pilot>.py`, the completed
   `<pilot>-example.json` instance (and its data file, if the instance points at
   one rather than embedding records) and the example results.
 
@@ -89,7 +89,7 @@ steps.
 - **Python 3.12** and the packages in `requirements.txt` (`pandas` is required —
   it loads the batch data). The connector is pure Python and runs on any OS.
 - **A Brightway2 project** with `biosphere3`, an ecoinvent background and the
-  LCIA methods imported — one-time setup in `../lca/README.md`.
+  LCIA methods imported — initial setup in `../lca/README.md`.
 
 ```bash
 pip install -r requirements.txt
@@ -147,7 +147,7 @@ Each run writes **new, timestamped** files (never overwrites a previous run):
 ## Repository context
 
 This folder is one component of the **`sces-service`** repository. The generic
-LCA compute it calls lives in the sibling `../lca/` folder. The simulation-fed
+LCA compute it calls is located in the sibling `../lca/` folder. The simulation-fed
 pilots have their own connector folders (`sces-aspen/`, `sces-comsol/`) built the
 same way.
 

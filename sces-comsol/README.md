@@ -5,7 +5,7 @@ Generic connector for **COMSOL-based pilots** in the bi0SpaCE SCES component
 Data-driven LCA & CE modelling framework**. The corresponding connector to the Aspen implementation, adapted for COMSOL-based pilots.
 
 One connector serves every COMSOL pilot; nothing in it is pilot-specific. The
-pilot-specific parts — the COMSOL model(s), the LCI model, the filled instance
+pilot-specific parts — the COMSOL model(s), the LCI model, the completed instance
 and the example results — are **not** in this repository. They are deposited on
 Zenodo, one deposit per pilot (see `example-bioplastic/`).
 
@@ -98,7 +98,7 @@ Because the pilot-specific files are on Zenodo, a run assembles material from
 - **this repository (GitHub):** `sces-comsol-connector.py`, `schema-comsol.json`
   and `../lca/lca-compute.py`;
 - **the pilot's Zenodo deposit:** `lci-model-<pilot>.py`, the COMSOL `.mph`
-  model(s), the filled `<pilot>-example.json` instance and the example results.
+  model(s), the completed `<pilot>-example.json` instance and the example results.
 
 Put the instance and its `lci-model-<pilot>.py` **in the same folder** — the
 connector adds the instance's folder to `sys.path`, so `lca-compute` can import
@@ -110,10 +110,10 @@ steps.
 ## Prerequisites
 
 - **COMSOL Multiphysics** with a working `comsolbatch` (batch licence). Needed
-  for a live run (single or live sweep); a CSV sweep and `--self-test` do not
+  for a COMSOL execution (single run or COMSOL-driven sweep); a CSV sweep and `--self-test` do not
   need COMSOL. Tested with the version in `SOFTWARE_VERSIONS.md`.
 - **A Brightway2 project** with `biosphere3`, an ecoinvent background and the
-  LCIA methods imported — one-time setup in `../lca/README.md`.
+  LCIA methods imported — initial setup in `../lca/README.md`.
 - Python 3.12 and the packages in `requirements.txt`.
 
 ```bash
@@ -131,7 +131,7 @@ python sces-comsol-connector.py bioplastic-example.json --schema schema-comsol.j
 # Build the inventory and print it; do not call the LCA script.
 python sces-comsol-connector.py bioplastic-example.json --inventory-only
 
-# Offline plumbing check — no COMSOL, no Brightway (canned CSV values).
+# Offline connector validation — no COMSOL, no Brightway (predefined test CSV values).
 python sces-comsol-connector.py bioplastic-example.json --self-test
 ```
 
@@ -178,7 +178,7 @@ Each run writes **new, timestamped** files (never overwrites a previous run):
 ## Repository context
 
 This folder is one component of the **`sces-service`** repository. The generic
-LCA compute it calls lives in the sibling `../lca/` folder. The Aspen- and
+LCA compute it calls is located in the sibling `../lca/` folder. The Aspen- and
 data-based pilots have their own connector folders (`sces-aspen/`, `sces-data/`)
 built the same way.
 

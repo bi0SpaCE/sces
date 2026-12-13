@@ -9,7 +9,7 @@ foreground to Brightway2, runs the Life Cycle Impact Assessment (LCIA), applies
 the ISO 59020 circularity formulas, and returns a FAIR-tagged result.
 
 It contains **no** pilot knowledge — no ecoinvent dataset names, no
-stoichiometry, no scenario definitions. All of that lives in the pilot LCI
+stoichiometry, no scenario definitions. All of that is defined in the pilot LCI
 models (`lci-model-<pilot>.py`), which are imported at run time. One LCA layer
 therefore serves every pilot, regardless of the modelling tool.
 
@@ -139,7 +139,7 @@ You normally do **not** call this file directly — the connectors call `run()`.
 
 ---
 
-## Setting up the Brightway project (one-time)
+## Initial Brightway project setup
 
 `lca-compute.py` needs a Brightway2 project that already contains `biosphere3` and
 your licensed **ecoinvent 3.5**. You set this up once, before any run.

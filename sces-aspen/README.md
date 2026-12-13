@@ -5,7 +5,7 @@ component (Sustainability and Circularity Estimation Service), Deliverable
 **D3.3 — Data-driven LCA & CE modelling framework**.
 
 One connector serves every Aspen pilot; nothing in it is pilot-specific. The
-pilot-specific parts — the Aspen model, the LCI model, the filled instance and
+pilot-specific parts — the Aspen model, the LCI model, the completed instance and
 the example results — are **not** in this repository. They are deposited on
 Zenodo, one deposit per pilot (see `example-paperboard/` and
 `example-boiler/`).
@@ -61,7 +61,7 @@ Because the pilot-specific files are on Zenodo, a run assembles material from
 - **this repository (GitHub):** `sces-aspen-connector.py`, `schema-aspen.json`
   and `../lca/lca-compute.py`;
 - **the pilot's Zenodo deposit:** `lci-model-<pilot>.py`, the Aspen `.bkp`
-  model, the filled `<pilot>-example.json` instance and the example results.
+  model, the completed `<pilot>-example.json` instance and the example results.
 
 Put the instance and its `lci-model-<pilot>.py` **in the same folder** — the
 connector adds the instance's folder to `sys.path`, so `lca-compute` can import
@@ -77,7 +77,7 @@ steps.
   `SOFTWARE_VERSIONS.md`.
 - **A Brightway2 project** with the `biosphere3` database, an ecoinvent
   background and the LCIA methods already imported. Setting this up is a
-  one-time step described in `../lca/README.md`.
+  initial setup described in `../lca/README.md`.
 - Python 3.12 and the packages in `requirements.txt`.
 
 ```bash
@@ -89,7 +89,7 @@ pip install -r requirements.txt
 ## Usage
 
 ```bash
-# 1. Offline plumbing check — no Aspen, no Brightway (canned node values).
+# 1. Offline connector validation — no Aspen, no Brightway (predefined test node values).
 python sces-aspen-connector.py <pilot>-example.json --self-test
 
 # 2. Extraction only — open Aspen, run, print the raw inventory; no LCA.
@@ -107,10 +107,10 @@ instance or next to the connector; otherwise pass `--schema`.
 The connector picks the mode from the instance's `design_space` block:
 
 - **`design_space` absent or empty → single batch run.** The normal "run only
-  the SCES component" path: a single real batch (timestamps come from the Batch
+  the SCES component" path: a single production batch (timestamps come from the Batch
   DT), one LCA, one timestamped JSON + Excel.
 - **`design_space` non-empty → design-space sweep.** The parameter grid is
-  expanded and each point gets a fresh Aspen session (cold start + Reinit),
+  expanded and each point gets a new Aspen session (cold start + Reinit),
   its own run, extraction and LCA. Failed points are logged and skipped so the
   sweep continues. Output is one Excel (one sheet per month) plus a JSON object
   containing `results` and `failures`.
@@ -158,7 +158,7 @@ JSON object containing `results` and `failures` for all points.
 ## Repository context
 
 This folder is one component of the **`sces-service`** repository. The generic
-LCA compute it calls lives in the sibling `../lca/` folder. The COMSOL- and
+LCA compute it calls is located in the sibling `../lca/` folder. The COMSOL- and
 data-based pilots have their own connector folders (`sces-comsol/`,
 `sces-data/`) built the same way.
 

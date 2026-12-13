@@ -17,7 +17,7 @@ The deposit contains:
   ecoinvent background, circularity calculations).
 - the Aspen `.bkp` model file(s) (`paperboard-model-baseline.bkp`, and
   `paperboard-model-reuse.bkp` for the design-space variant).
-- `paperboard-example.json` — the filled instance (validates against
+- `paperboard-example.json` — the completed instance (validates against
   `../schema-aspen.json`).
 - `results/` — example output: the SCES results `.json` and `.xlsx`.
 
@@ -44,7 +44,7 @@ The deposit contains:
    ```
 
    This writes a timestamped `paperboard_SCES_results_*.json` and `.xlsx`.
-   To check the plumbing without Aspen or Brightway, add `--self-test`.
+   To perform connector validation without Aspen or Brightway, add `--self-test`.
 
 **Prerequisites:** Windows + Aspen Plus V14, Python 3.12, the connector
 requirements (`pip install -r ../requirements.txt`), and the Brightway project

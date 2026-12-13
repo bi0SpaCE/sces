@@ -65,7 +65,7 @@ bi0SpaCE Batch Digital Twin, which supplies the per-batch description and receiv
 ## Repository layout
 
 SCES is organised as one **generic assessment engine** plus one **connector folder per modelling
-approach**. The pilot-specific files (life cycle inventory models, filled instances, simulation models and example
+approach**. The pilot-specific files (life cycle inventory models, completed instances, simulation models and example
 results) are **not** stored in this repository — they are deposited on Zenodo.  Each
 `example-*/` folder holds a short README with the corresponding Zenodo link.
 
@@ -129,7 +129,7 @@ Executing a run requires the pilot's model (or data), a Brightway2 project with 
 pilot LCI model named in the instance. Connectors share a consistent invocation pattern tailored to each connector's schema:
 
 ```bash
-# single batch — one real batch described by one instance
+# single batch — one production batch described by one instance
 python sces-aspen/sces-aspen-connector.py paperboard-example.json --schema sces-aspen/schema-aspen.json
 
 # design-space sweep — the instance carries a non-empty design_space block
@@ -180,7 +180,7 @@ batch is marked by the reserved flow `__basis__` (Aspen/COMSOL) or the `data.pro
 
 > **Note.** The functional unit, the per-unit normalisation and the links to the background datasets are
 > defined in the **pilot LCI model**, not in the instance. The instance describes the batch and the run;
-> the LCA logic lives in the LCI model.
+> the LCA logic is implemented in the LCI model.
 
 ## Outputs: the result
 
@@ -242,7 +242,7 @@ reproducible reference runs rather than by an error table:
 
 - the connector **self-test** reproduces a fixed raw inventory from synthetic values (independent of
   Aspen, COMSOL, and Brightway);
-- each pilot has a **worked example** — a filled instance plus a known-good reference result (impacts and
+- each pilot has a **worked example** — a completed instance plus a known-good reference result (impacts and
   circularity indicators) — deposited on Zenodo, which a run should reproduce for the same instance and
   background database. See each `sces-*/example-*/README.md` for the deposit and the run command.
 
@@ -250,7 +250,7 @@ reproducible reference runs rather than by an error table:
 
 The architecture is designed to be extended without needing to modify the assessment engine.
 
-- **A new pilot on an existing connector** needs (1) a filled JSON instance against the relevant
+- **A new pilot on an existing connector** needs (1) a completed JSON instance against the relevant
   schema and (2) a pilot LCI model (`lci-model-<pilot>.py`) that maps the standardised inventory onto the
   foreground inventory, functional unit and background datasets. 
 - **A new connector** (a new simulator) needs a connector that reads its own schema variant, runs the
@@ -262,7 +262,7 @@ The architecture is designed to be extended without needing to modify the assess
 SCES runs on **Python 3.10** (CPU only). The exact tested versions are pinned in
 [`requirements.txt`](requirements.txt) (an umbrella list for the whole service) and documented in
 [`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md). Each component folder also carries a **scoped**
-`requirements.txt` for installing just that connector. The main dependencies are:
+`requirements.txt` for installing only that connector. The main dependencies are:
 
 | Software | Use |
 |---|---|

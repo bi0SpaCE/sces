@@ -6,7 +6,7 @@ circular-economy indicators for a ready-to-drink aloe vera beverage, under two
 electricity scenarios.
 
 The connector and schema are in the parent folder (`../`). The example's
-pilot-specific content lives on **Zenodo**.
+pilot-specific content is hosted on **Zenodo**.
 
 ## Zenodo deposit
 
@@ -17,7 +17,7 @@ The deposit contains:
 
 - `lci-model-beverage.py` — the pilot LCI model (per-FU normalisation, ecoinvent
   background, circularity calculations).
-- `beverage-example.json` — the filled instance (validates against
+- `beverage-example.json` — the completed instance (validates against
   `../schema-data.json`). The example's batch data is **embedded** in the
   instance as `data.source.records`, so there is no separate data file; a real
   pilot can instead point `data.source.file` at a `.csv` / `.xlsx`.

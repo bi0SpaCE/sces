@@ -18,7 +18,7 @@ The deposit contains:
   ecoinvent background, circularity calculations).
 - `bioplastic-VDon.mph` and `bioplastic-VDoff.mph` — the two COMSOL models for
   the viscous-dissipation split (see below).
-- `bioplastic-example.json` — the filled instance (validates against
+- `bioplastic-example.json` — the completed instance (validates against
   `../schema-comsol.json`).
 - `results/` — example output: the SCES results `.json` and `.xlsx`.
 
@@ -56,7 +56,7 @@ The deposit contains:
 
    This drives COMSOL per design point and writes a timestamped
    `Bioplastic producer_SCES_results_*.json` and `.xlsx`.
-   To check the plumbing without COMSOL or Brightway, add `--self-test`.
+   To perform connector validation without COMSOL or Brightway, add `--self-test`.
 
 **Prerequisites:** COMSOL Multiphysics with `comsolbatch` (batch licence),
 Python 3.12, the connector requirements (`pip install -r ../requirements.txt`),

@@ -16,7 +16,7 @@ The deposit contains:
 - `lci-model-boiler.py` — the pilot LCI model (per-FU normalisation, ecoinvent
   background, circularity calculations).
 - `boiler-model1.bkp` — the Aspen model file.
-- `boiler-example.json` — the filled instance (validates against
+- `boiler-example.json` — the completed instance (validates against
   `../schema-aspen.json`).
 - `results/` — example output: the SCES results `.json` and `.xlsx`.
 
@@ -44,7 +44,7 @@ The deposit contains:
    ```
 
    This writes a timestamped `boiler_SCES_results_*.json` and `.xlsx`.
-   To check the plumbing without Aspen or Brightway, add `--self-test`.
+   To perform connector validation without Aspen or Brightway, add `--self-test`.
 
 **Prerequisites:** Windows + Aspen Plus V14, Python 3.12, the connector
 requirements (`pip install -r ../requirements.txt`), and the Brightway project
