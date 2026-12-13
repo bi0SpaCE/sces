@@ -5,7 +5,7 @@ producer** pilot: a single-batch run producing LCA impacts and ISO 59020
 circular-economy indicators for the production of recycled paperboard.
 
 The connector and schema are in the parent folder (`../`). The example's
-heavy, pilot-specific content lives on **Zenodo**.
+pilot-specific artifacts live on **Zenodo**.
 
 ## Zenodo deposit
 
@@ -14,7 +14,7 @@ heavy, pilot-specific content lives on **Zenodo**.
 The deposit contains:
 
 - `lci-model-paperboard.py` — the pilot LCI model (per-FU normalisation,
-  ecoinvent background, CE maths).
+  ecoinvent background, circularity calculations).
 - the Aspen `.bkp` model file(s) (`paperboard-model-baseline.bkp`, and
   `paperboard-model-reuse.bkp` for the design-space variant).
 - `paperboard-example.json` — the filled instance (validates against

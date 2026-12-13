@@ -2,7 +2,7 @@
 
 Generic connector for **COMSOL-based pilots** in the bi0SpaCE SCES component
 (Sustainability and Circularity Estimation Service), Deliverable **D3.3 —
-Data-driven LCA & CE modelling framework**. The twin of the Aspen connector.
+Data-driven LCA & CE modelling framework**. The corresponding connector to the Aspen implementation, adapted for COMSOL-based pilots.
 
 One connector serves every COMSOL pilot; nothing in it is pilot-specific. The
 pilot-specific parts — the COMSOL model(s), the LCI model, the filled instance
@@ -37,7 +37,7 @@ sces-comsol-connector.py
    imports the pilot LCI model named in run.lci_model
         │
         ▼
-lci-model-<pilot>.py         (per-FU normalisation, background system, CE maths)
+lci-model-<pilot>.py         (per-FU normalisation, background system, circularity calculations)
         │
         ▼
 result  →  timestamped JSON + Excel
@@ -46,7 +46,7 @@ result  →  timestamped JSON + Excel
 The connector does **no** unit conversion or normalisation. It drives COMSOL and
 reads the exported CSV columns. All per–functional-unit normalisation, unit
 conversion, the background (ecoinvent) system and the circular-economy indicator
-maths live in the **pilot LCI model**; the LCIA and CE computation live in the
+circularity calculations live in the **pilot LCI model**; the LCIA and CE computation live in the
 generic `lca-compute`.
 
 ### How COMSOL is driven

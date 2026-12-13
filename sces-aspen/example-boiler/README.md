@@ -5,17 +5,16 @@ supplier** pilot: an electric boiler supplying useful heat, with LCA impacts
 and ISO 59020 circular-economy indicators.
 
 The connector and schema are in the parent folder (`../`). The example's
-heavy, pilot-specific content lives on **Zenodo**.
+pilot-specific artifacts live on **Zenodo**.
 
 ## Zenodo deposit
 
 > **DOI:** [10.5281/zenodo.25054750](https://doi.org/10.5281/zenodo.25054750)
 
-
 The deposit contains:
 
 - `lci-model-boiler.py` — the pilot LCI model (per-FU normalisation, ecoinvent
-  background, CE maths).
+  background, circularity calculations).
 - `boiler-model1.bkp` — the Aspen model file.
 - `boiler-example.json` — the filled instance (validates against
   `../schema-aspen.json`).

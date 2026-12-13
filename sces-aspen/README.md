@@ -39,7 +39,7 @@ sces-aspen-connector.py
    imports the pilot LCI model named in run.lci_model
         │
         ▼
-lci-model-<pilot>.py         (per-FU normalisation, background system, CE maths)
+lci-model-<pilot>.py         (per-FU normalisation, background system, circularity calculations)
         │
         ▼
 result  →  timestamped JSON + Excel
@@ -48,7 +48,7 @@ result  →  timestamped JSON + Excel
 The connector does **no** unit conversion or normalisation. It only reads
 Aspen nodes and groups them by flow. All per–functional-unit normalisation,
 unit/stoichiometric conversion, the background (ecoinvent) system and the
-circular-economy indicator maths live in the **pilot LCI model**; the LCIA and
+circularity calculations live in the **pilot LCI model**; the LCIA and
 CE computation live in the generic `lca-compute`.
 
 ---

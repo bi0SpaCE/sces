@@ -4,8 +4,8 @@ A worked, end-to-end example of the SCES COMSOL pipeline for the **bioplastic
 producer** pilot: a design-space sweep over the extrusion process, producing LCA
 impacts and ISO 59020 circular-economy indicators per design point.
 
-The connector and schema are in the parent folder (`../`). The example's heavy,
-pilot-specific content lives on **Zenodo**.
+The connector and schema are in the parent folder (`../`). The example's
+pilot-specific artifacts live on **Zenodo**.
 
 ## Zenodo deposit
 
@@ -15,7 +15,7 @@ pilot-specific content lives on **Zenodo**.
 The deposit contains:
 
 - `lci-model-bioplastic.py` — the pilot LCI model (per-FU normalisation,
-  ecoinvent background, CE maths).
+  ecoinvent background, circularity calculations).
 - `bioplastic-VDon.mph` and `bioplastic-VDoff.mph` — the two COMSOL models for
   the viscous-dissipation split (see below).
 - `bioplastic-example.json` — the filled instance (validates against

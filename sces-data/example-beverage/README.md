@@ -16,7 +16,7 @@ pilot-specific content lives on **Zenodo**.
 The deposit contains:
 
 - `lci-model-beverage.py` — the pilot LCI model (per-FU normalisation, ecoinvent
-  background, CE maths).
+  background, circularity calculations).
 - `beverage-example.json` — the filled instance (validates against
   `../schema-data.json`). The example's batch data is **embedded** in the
   instance as `data.source.records`, so there is no separate data file; a real

@@ -16,10 +16,10 @@ process as an input and returns, for that batch:
 - relevant circular economy indicators based on ISO 59020:2024,
 - a FAIR-compliant metadata header that makes each result self-describing.
 
-The central design principle in SCES is the **separation of  process representation from impact
+The central design principle in SCES is the **separation of process representation from impact
 assessment**. The output of any simulation or data-driven model is first converted into a *standardised
 inventory*, which is then processed by a common assessment engine. The same engine can be adapted to
-to different bio-based processes, regardless of the software or the modelling approach used to describe its process.
+different bio-based processes, regardless of the software or the modelling approach used to describe its process.
 
 This repository holds the SCES component of the bi0SpaCE project (Horizon Europe, Task 3.3), delivered
 within deliverable **D3.3 Data-driven LCA & CE modelling framework** (Technical University of Denmark /
@@ -57,9 +57,9 @@ data available from a production line are rarely sufficient or directly usable f
 environmental sustainability and circularity assessment: some inventory flows are not measured, and others depend on
 process conditions that can vary from one batch to the next.
 
-SCES seeks to bridges this gap. It turns the available operational data — directly, or through a physics-based or
+SCES seeks to bridge this gap. It turns the available operational data — directly, or through a physics-based or
 data-driven model — into a consistent life cycle inventory, and from that inventory it computes the
-environmental sustainability and circularity indicators for the batch. SCES can be  driven by the
+environmental sustainability and circularity indicators for the batch. SCES can be driven by the
 bi0SpaCE Batch Digital Twin, which supplies the per-batch description and receives the computed indicators in return.
 
 ## Repository layout
@@ -102,7 +102,7 @@ results) are **not** stored in this repository — they are deposited on Zenodo.
     └── example-beverage/         README → Zenodo deposit
 ```
 
-The pilot life cycle inventory (LCI) model referenced by each instance's `run.lci_model` (e.g. `lci-model-paperboard`) resides within the same Zenodo deposit as the populated instance; the connector resolves and imports this model from the local instance directory at runtime."
+The pilot life cycle inventory (LCI) model referenced by each instance's `run.lci_model` (e.g. `lci-model-paperboard`) resides within the same Zenodo deposit as the populated instance; the connector resolves and imports this model from the local instance directory at runtime.
 
 ## Quick start: the offline self-test
 
@@ -204,19 +204,19 @@ Batch DT ──▶ JSON instance ──▶ connector ──▶ standardised inve
 
 See `pipeline.txt` for the full plain-text data-flow diagram.
 
-1. **Connector** — connects the process simulation to inventory estimation. it depends on how a process
+1. **Connector** — connects the process simulation to inventory estimation. It depends on how a process
    is represented. For example, the Aspen connector drives the model through a live connection with ASPEN
    Plus; the COMSOL connector runs COMSOL Multiphysics as a single batch job and reads the exported CSV;
    the data-driven connector loads the measured batch data. In every case it returns raw values, without
    unit conversion or normalisation. Each connector serves a specific type of simulation software.
-3. **Standardised inventory** —  a simulation-agnostic set of named flows, each specifying the flow
+2. **Standardised inventory** — a simulation-agnostic set of named flows, each specifying the flow
    type, value and direction (input/output), plus the production basis. Everything downstream of it
    is independent of the originating software.
-5. **Pilot LCI model** — the pilot-specific part of the computation which turns the raw flows into a
+3. **Pilot LCI model** — the pilot-specific part of the computation which turns the raw flows into a
    complete life cycle inventory model: unit conversions, normalisation to the functional unit, and
    the links to the ecoinvent background datasets. It also prepares the raw quantities the
    circular economy indicators need.
-7. **Assessment engine** (`lca-compute.py`) — identical for each case. It writes the foreground to
+4. **Assessment engine** (`lca-compute.py`) — identical for each case. It writes the foreground to
    Brightway2, runs the life cycle impact assessment (EF 3.1), and applies the ISO 59020 formulas to
    obtain the circularity indicators from the same inventory.
 

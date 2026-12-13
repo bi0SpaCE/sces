@@ -38,7 +38,7 @@ sces-data-connector.py
    imports the pilot LCI model named in run.lci_model
         │
         ▼
-lci-model-<pilot>.py         (per-FU normalisation, background system, CE maths)
+lci-model-<pilot>.py         (per-FU normalisation, background system, circularity calculations)
         │
         ▼
 result  →  timestamped JSON + Excel
@@ -47,7 +47,7 @@ result  →  timestamped JSON + Excel
 The connector does **no** division or normalisation. It sums the flow columns
 and passes the raw totals plus the production basis (`__basis__`). All per–
 functional-unit normalisation, unit conversion, the background (ecoinvent) system
-and the circular-economy indicator maths live in the **pilot LCI model**; the
+and the circularity calculations live in the **pilot LCI model**; the
 LCIA and CE computation live in the generic `lca-compute`.
 
 ### Two data modes
