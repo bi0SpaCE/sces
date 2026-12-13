@@ -112,8 +112,8 @@ The connector picks the mode from the instance's `design_space` block:
 - **`design_space` non-empty → design-space sweep.** The parameter grid is
   expanded and each point gets a fresh Aspen session (cold start + Reinit),
   its own run, extraction and LCA. Failed points are logged and skipped so the
-  sweep continues. Output is one Excel (one sheet per month) plus a JSON list
-  of every point's full result.
+  sweep continues. Output is one Excel (one sheet per month) plus a JSON object
+  containing `results` and `failures`.
 
 ---
 
@@ -151,7 +151,7 @@ Each run writes **new, timestamped** files (never overwrites a previous run):
   sheet (run info, impacts, CE indicators).
 
 A design-space sweep instead writes a sweep Excel (one sheet per month) and a
-JSON list of all points.
+JSON object containing `results` and `failures` for all points.
 
 ---
 

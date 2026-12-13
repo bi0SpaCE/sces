@@ -113,8 +113,10 @@ python -m venv sces-env
 source sces-env/bin/activate          # Windows: sces-env\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-# download a pilot's Zenodo deposit (see sces-aspen/example-paperboard/README.md), then:
-python sces-aspen/sces-aspen-connector.py paperboard-example.json --self-test
+# download a pilot's Zenodo deposit (see sces-aspen/example-paperboard/README.md),
+# place its files in the corresponding example directory, and run from that directory:
+cd sces-aspen/example-paperboard
+python ../sces-aspen-connector.py paperboard-example.json --self-test
 ```
 
 The self-test opens a stand-in session that returns fixed node values, runs the extraction and the
@@ -193,7 +195,7 @@ The result contains:
 
 Each applicable indicator is either computed or, when its input data are missing, reported as
 not-computed, so that any gap remains visible rather than being silently dropped. A design-space sweep
-writes one result per point (an Excel plus a JSON list of every point's full result).
+writes one result per point (an Excel plus a JSON object containing `results` and `failures`).
 
 ## How SCES works
 
