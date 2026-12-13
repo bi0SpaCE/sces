@@ -64,10 +64,10 @@ bi0SpaCE Batch Digital Twin, which supplies the per-batch description and receiv
 
 ## Repository layout
 
-SCES is organised as one **generic assessment engine** plus one **connector folder per modelling
+SCES is organised as one **generic assessment engine** plus one **connector directory per modelling
 approach**. The pilot-specific files (life cycle inventory models, completed instances, simulation models and example
 results) are **not** stored in this repository — they are deposited on Zenodo.  Each
-`example-*/` folder holds a short README with the corresponding Zenodo link.
+`example-*/` directory holds a short README with the corresponding Zenodo link.
 
 ```
 .
@@ -197,7 +197,7 @@ Each applicable indicator is either computed or, when its input data are missing
 not-computed, so that any gap remains visible rather than being silently dropped. A design-space sweep
 writes one result per point (an Excel plus a JSON object containing `results` and `failures`).
 
-## How SCES works
+## SCES architecture
 
 ```
 Batch DT ──▶ JSON instance ──▶ connector ──▶ standardised inventory ──▶ pilot LCI model ──▶ assessment engine ──▶ results ──▶ Batch DT
@@ -261,7 +261,7 @@ The architecture is designed to be extended without needing to modify the assess
 
 SCES runs on **Python 3.10** (CPU only). The exact tested versions are pinned in
 [`requirements.txt`](requirements.txt) (an umbrella list for the whole service) and documented in
-[`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md). Each component folder also carries a **scoped**
+[`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md). Each component directory also carries a **scoped**
 `requirements.txt` for installing only that connector. The main dependencies are:
 
 | Software | Use |

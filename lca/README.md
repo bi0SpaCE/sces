@@ -1,6 +1,6 @@
 # `lca/` — Generic LCA & circularity computation
 
-This folder holds the **pilot-agnostic core** of the Sustainability and
+This directory contains the **pilot-agnostic core** of the Sustainability and
 Circularity Estimation Service (SCES): `lca-compute.py`.
 
 `lca-compute.py` takes a finished **Life Cycle Inventory (LCI)** — built by a
@@ -42,7 +42,7 @@ the central design principle of SCES.
 
 > The pilot LCI models (`lci-model-<pilot>.py`) and example instances are **not**
 > in this repository; they are deposited per pilot on Zenodo (see each
-> connector's example folder). Only the generic core lives here.
+> connector's example directory). Only the generic core is included here.
 
 ---
 
@@ -146,7 +146,7 @@ your licensed **ecoinvent 3.5**. You set this up once, before any run.
 
 > **ecoinvent is licensed.** You supply your own copy — download the release
 > from your ecoinvent account and extract it; the importer below points at the
-> extracted `datasets` folder. We can neither distribute it nor link to it.
+> extracted `datasets` directory. We can neither distribute it nor link to it.
 
 Using the classic `bw2io` ecospold2 importer (matches the `brightway2` stack
 these scripts use):

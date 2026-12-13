@@ -4,8 +4,8 @@ A worked, end-to-end example of the SCES Aspen pipeline for the **heat
 supplier** pilot: an electric boiler supplying useful heat, with LCA impacts
 and ISO 59020 circular-economy indicators.
 
-The connector and schema are in the parent folder (`../`). The example's
-pilot-specific artifacts live on **Zenodo**.
+The connector and schema are in the parent directory (`../`). The example's
+pilot-specific artifacts are hosted on **Zenodo**.
 
 ## Zenodo deposit
 
@@ -24,7 +24,7 @@ The deposit contains:
 
 - **Functional unit:** 1 MWh of useful heat.
 - **Electricity:** a custom foreground mix (wind / PV + national grid). The
-  published/example instance carries a **generic** mix; the real shares stay in
+  published/example instance carries a **generic** mix; the actual production shares remain in
   the pilot's private instance. The mix can be overridden per run via the
   instance's `run.electricity_mix` block.
 - **CE indicators (ISO 59020):** renewable energy share (P_REN) and the other
@@ -33,11 +33,11 @@ The deposit contains:
 ## How to run it
 
 1. Download the Zenodo deposit and unzip it.
-2. Put `boiler-example.json` and `lci-model-boiler.py` **in the same folder**
-   (the connector imports the LCI model from the instance's folder).
-3. Make sure the Brightway project named in the instance's `run.project`
+2. Place `boiler-example.json` and `lci-model-boiler.py` **in the same directory**
+   (the connector imports the LCI model from the instance's directory).
+3. Verify that the Brightway project named in the instance's `run.project`
    exists, with ecoinvent + the LCIA methods imported — see `../../lca/README.md`.
-4. From that folder, point the connector at the instance:
+4. From that directory, point the connector at the instance:
 
    ```bash
    python ../sces-aspen-connector.py boiler-example.json --schema ../schema-aspen.json

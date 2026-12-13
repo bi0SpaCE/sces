@@ -5,7 +5,7 @@ producer** pilot: a measured-batch run producing LCA impacts and ISO 59020
 circular-economy indicators for a ready-to-drink aloe vera beverage, under two
 electricity scenarios.
 
-The connector and schema are in the parent folder (`../`). The example's
+The connector and schema are in the parent directory (`../`). The example's
 pilot-specific content is hosted on **Zenodo**.
 
 ## Zenodo deposit
@@ -31,7 +31,7 @@ The deposit contains:
   batch of 1200 L).
 - **Scenarios (two runs per batch):** `national_grid` and `symbiosis_tenant`.
   The symbiosis-tenant mix is a wind/PV + grid blend; the published/example
-  instance carries a **generic** mix (`run.electricity_mix`), with the real
+  instance carries a **generic** mix (`run.electricity_mix`), with the actual production
   shares kept in the pilot's private instance.
 - **LCIA method:** EF v3.1, set in the instance's `run.lcia_method`.
 - **CE indicators (ISO 59020):** energy intensity (I_EI), water intensity (I_WI),
@@ -40,11 +40,11 @@ The deposit contains:
 ## How to run it
 
 1. Download the Zenodo deposit and unzip it.
-2. Put `beverage-example.json` and `lci-model-beverage.py` **in the same folder**
-   (the connector imports the LCI model from the instance's folder).
-3. Make sure the Brightway project named in the instance's `run.project`
+2. Place `beverage-example.json` and `lci-model-beverage.py` **in the same directory**
+   (the connector imports the LCI model from the instance's directory).
+3. Verify that the Brightway project named in the instance's `run.project`
    exists, with ecoinvent + the LCIA methods imported — see `../../lca/README.md`.
-4. From that folder, point the connector at the instance:
+4. From that directory, point the connector at the instance:
 
    ```bash
    python ../sces-data-connector.py beverage-example.json --schema ../schema-data.json

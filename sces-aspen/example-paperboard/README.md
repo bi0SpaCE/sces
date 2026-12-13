@@ -4,8 +4,8 @@ A worked, end-to-end example of the SCES Aspen pipeline for the **paperboard
 producer** pilot: a single-batch run producing LCA impacts and ISO 59020
 circular-economy indicators for the production of recycled paperboard.
 
-The connector and schema are in the parent folder (`../`). The example's
-pilot-specific artifacts live on **Zenodo**.
+The connector and schema are in the parent directory (`../`). The example's
+pilot-specific artifacts are hosted on **Zenodo**.
 
 ## Zenodo deposit
 
@@ -33,11 +33,11 @@ The deposit contains:
 ## How to run it
 
 1. Download the Zenodo deposit and unzip it.
-2. Put `paperboard-example.json` and `lci-model-paperboard.py` **in the same
-   folder** (the connector imports the LCI model from the instance's folder).
-3. Make sure the Brightway project named in the instance's `run.project`
+2. Place `paperboard-example.json` and `lci-model-paperboard.py` **in the same
+   directory** (the connector imports the LCI model from the instance's directory).
+3. Verify that the Brightway project named in the instance's `run.project`
    exists, with ecoinvent + the LCIA methods imported — see `../../lca/README.md`.
-4. From that folder, point the connector at the instance:
+4. From that directory, point the connector at the instance:
 
    ```bash
    python ../sces-aspen-connector.py paperboard-example.json --schema ../schema-aspen.json

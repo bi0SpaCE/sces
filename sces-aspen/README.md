@@ -12,7 +12,7 @@ Zenodo, one deposit per pilot (see `example-paperboard/` and
 
 ---
 
-## What this folder contains
+## Directory contents
 
 | File | Purpose |
 |------|---------|
@@ -48,12 +48,12 @@ result  →  timestamped JSON + Excel
 The connector does **no** unit conversion or normalisation. It only reads
 Aspen nodes and groups them by flow. All per–functional-unit normalisation,
 unit/stoichiometric conversion, the background (ecoinvent) system and the
-circularity calculations live in the **pilot LCI model**; the LCIA and
-CE computation live in the generic `lca-compute`.
+circularity calculations are implemented in the **pilot LCI model**; the LCIA and
+CE computation is implemented in the generic `lca-compute`.
 
 ---
 
-## Running an example needs two sources
+## Running an example requires two sources
 
 Because the pilot-specific files are on Zenodo, a run assembles material from
 **two** places:
@@ -63,8 +63,8 @@ Because the pilot-specific files are on Zenodo, a run assembles material from
 - **the pilot's Zenodo deposit:** `lci-model-<pilot>.py`, the Aspen `.bkp`
   model, the completed `<pilot>-example.json` instance and the example results.
 
-Put the instance and its `lci-model-<pilot>.py` **in the same folder** — the
-connector adds the instance's folder to `sys.path`, so `lca-compute` can import
+Place the instance and its `lci-model-<pilot>.py` **in the same directory** — the
+connector adds the instance's directory to `sys.path`, so `lca-compute` can import
 the pilot LCI model from there. Each `example-*/README.md` gives the exact
 steps.
 
@@ -106,8 +106,8 @@ instance or next to the connector; otherwise pass `--schema`.
 
 The connector picks the mode from the instance's `design_space` block:
 
-- **`design_space` absent or empty → single batch run.** The normal "run only
-  the SCES component" path: a single production batch (timestamps come from the Batch
+- **`design_space` absent or empty → single batch run.** The standard
+  “run only the SCES component” path: a single production batch (timestamps come from the Batch
   DT), one LCA, one timestamped JSON + Excel.
 - **`design_space` non-empty → design-space sweep.** The parameter grid is
   expanded and each point gets a new Aspen session (cold start + Reinit),
@@ -157,9 +157,9 @@ JSON object containing `results` and `failures` for all points.
 
 ## Repository context
 
-This folder is one component of the **`sces-service`** repository. The generic
-LCA compute it calls is located in the sibling `../lca/` folder. The COMSOL- and
-data-based pilots have their own connector folders (`sces-comsol/`,
+This directory is one component of the **`sces-service`** repository. The generic
+LCA compute it calls is located in the sibling `../lca/` directory. The COMSOL- and
+data-based pilots have their own connector directories (`sces-comsol/`,
 `sces-data/`) built the same way.
 
 Part of bi0SpaCE (Horizon Europe), Deliverable D3.3.

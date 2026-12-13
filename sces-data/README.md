@@ -2,7 +2,7 @@
 
 Generic connector for **data-driven pilots** in the bi0SpaCE SCES component
 (Sustainability and Circularity Estimation Service), Deliverable **D3.3 —
-Data-driven LCA & CE modelling framework**. The data-driven sibling of the Aspen
+Data-driven LCA & CE modelling framework**. The data-driven counterpart to the Aspen
 and COMSOL connectors: it reads **measured batch data** (not a simulation).
 
 One connector serves every data-driven pilot; nothing in it is pilot-specific.
@@ -12,7 +12,7 @@ deposit per pilot (see `example-beverage/`).
 
 ---
 
-## What this folder contains
+## Directory contents
 
 | File | Purpose |
 |------|---------|
@@ -47,8 +47,8 @@ result  →  timestamped JSON + Excel
 The connector does **no** division or normalisation. It sums the flow columns
 and passes the raw totals plus the production basis (`__basis__`). All per–
 functional-unit normalisation, unit conversion, the background (ecoinvent) system
-and the circularity calculations live in the **pilot LCI model**; the
-LCIA and CE computation live in the generic `lca-compute`.
+and the circularity calculations are implemented in the **pilot LCI model**; the
+LCIA and CE computation is implemented in the generic `lca-compute`.
 
 ### Two data modes
 
@@ -66,7 +66,7 @@ are *defined* in the pilot LCI model — only the selection is specified in the 
 
 ---
 
-## Running an example needs two sources
+## Running an example requires two sources
 
 Because the pilot-specific files are on Zenodo, a run assembles material from
 **two** places:
@@ -77,8 +77,8 @@ Because the pilot-specific files are on Zenodo, a run assembles material from
   `<pilot>-example.json` instance (and its data file, if the instance points at
   one rather than embedding records) and the example results.
 
-Put the instance and its `lci-model-<pilot>.py` **in the same folder** — the
-connector adds the instance's folder to `sys.path`, so `lca-compute` can import
+Place the instance and its `lci-model-<pilot>.py` **in the same directory** — the
+connector adds the instance's directory to `sys.path`, so `lca-compute` can import
 the pilot LCI model from there. `example-beverage/README.md` gives the exact
 steps.
 
@@ -146,9 +146,9 @@ Each run writes **new, timestamped** files (never overwrites a previous run):
 
 ## Repository context
 
-This folder is one component of the **`sces-service`** repository. The generic
-LCA compute it calls is located in the sibling `../lca/` folder. The simulation-fed
-pilots have their own connector folders (`sces-aspen/`, `sces-comsol/`) built the
+This directory is one component of the **`sces-service`** repository. The generic
+LCA compute it calls is located in the sibling `../lca/` directory. The simulation-fed
+pilots have their own connector directories (`sces-aspen/`, `sces-comsol/`) built the
 same way.
 
 Part of bi0SpaCE (Horizon Europe), Deliverable D3.3.

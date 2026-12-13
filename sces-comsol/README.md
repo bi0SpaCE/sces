@@ -11,7 +11,7 @@ Zenodo, one deposit per pilot (see `example-bioplastic/`).
 
 ---
 
-## What this folder contains
+## Directory contents
 
 | File | Purpose |
 |------|---------|
@@ -46,7 +46,7 @@ result  →  timestamped JSON + Excel
 The connector does **no** unit conversion or normalisation. It drives COMSOL and
 reads the exported CSV columns. All per–functional-unit normalisation, unit
 conversion, the background (ecoinvent) system and the circular-economy indicator
-circularity calculations live in the **pilot LCI model**; the LCIA and CE computation live in the
+circularity calculations are implemented in the **pilot LCI model**; the LCIA and CE computation is implemented in the
 generic `lca-compute`.
 
 ### How COMSOL is driven
@@ -85,12 +85,12 @@ producer takes the throughput and the mechanical energy from the
 viscous-dissipation-**ON** model and the heater energy from the
 viscous-dissipation-**OFF** model. Each model file (or sweep CSV) is a named
 *source*, and each `comsol_output` names the source it is read from via its
-`source` field. With no sources configured the behaviour is the plain
-single-file one.
+`source` field. With no sources configured, the connector uses the standard single-file
+behaviour.
 
 ---
 
-## Running an example needs two sources
+## Running an example requires two sources
 
 Because the pilot-specific files are on Zenodo, a run assembles material from
 **two** places:
@@ -100,8 +100,8 @@ Because the pilot-specific files are on Zenodo, a run assembles material from
 - **the pilot's Zenodo deposit:** `lci-model-<pilot>.py`, the COMSOL `.mph`
   model(s), the completed `<pilot>-example.json` instance and the example results.
 
-Put the instance and its `lci-model-<pilot>.py` **in the same folder** — the
-connector adds the instance's folder to `sys.path`, so `lca-compute` can import
+Place the instance and its `lci-model-<pilot>.py` **in the same directory** — the
+connector adds the instance's directory to `sys.path`, so `lca-compute` can import
 the pilot LCI model from there. `example-bioplastic/README.md` gives the exact
 steps.
 
@@ -177,9 +177,9 @@ Each run writes **new, timestamped** files (never overwrites a previous run):
 
 ## Repository context
 
-This folder is one component of the **`sces-service`** repository. The generic
-LCA compute it calls is located in the sibling `../lca/` folder. The Aspen- and
-data-based pilots have their own connector folders (`sces-aspen/`, `sces-data/`)
+This directory is one component of the **`sces-service`** repository. The generic
+LCA compute it calls is located in the sibling `../lca/` directory. The Aspen- and
+data-based pilots have their own connector directories (`sces-aspen/`, `sces-data/`)
 built the same way.
 
 Part of bi0SpaCE (Horizon Europe), Deliverable D3.3.
