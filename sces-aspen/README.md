@@ -157,7 +157,7 @@ JSON object containing `results` and `failures` for all points.
 
 ## Repository context
 
-This directory is one component of the **`sces-service`** repository. The generic
+This directory is one component of the **`sces`** repository. The generic
 LCA compute it calls is located in the sibling `../lca/` directory. The COMSOL- and
 data-based pilots have their own connector directories (`sces-comsol/`,
 `sces-data/`) built the same way.

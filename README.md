@@ -1,4 +1,4 @@
-# sces-service
+# sces
 bi0SpaCE sustainability and circularity estimation service
 
 [![Code licence: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-2E6E65.svg)](LICENSE)

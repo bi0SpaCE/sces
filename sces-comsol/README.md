@@ -177,7 +177,7 @@ Each run writes **new, timestamped** files (never overwrites a previous run):
 
 ## Repository context
 
-This directory is one component of the **`sces-service`** repository. The generic
+This directory is one component of the **`sces`** repository. The generic
 LCA compute it calls is located in the sibling `../lca/` directory. The Aspen- and
 data-based pilots have their own connector directories (`sces-aspen/`, `sces-data/`)
 built the same way.

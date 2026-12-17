@@ -52,7 +52,7 @@ above.
 
 ## Version pairing
 
-- Connector / schema: `sces-service` repository tag `<fill in — e.g. v1.0>`.
+- Connector / schema: `sces` repository tag `<fill in — e.g. v1.0>`.
 - Example data: Zenodo version `<fill in — e.g. v1.0>`.
 
 Reproduce with a matching code tag and Zenodo version; mixing a newer connector
