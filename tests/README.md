@@ -7,6 +7,11 @@ and therefore do not require an ecoinvent licence, Aspen Plus, or COMSOL. They
 are intended to detect regressions in schema validation, inventory construction,
 assessment, and connector behaviour.
 
+These are **offline connector and unit/regression tests**, not full end-to-end
+LCA validation. They do not validate licensed Aspen or COMSOL integrations,
+ecoinvent mappings, or production pilot runs; those require the software,
+databases, and pilot-specific data described below.
+
 ## Requirements
 
 - Python and the dependencies in [`requirements.txt`](requirements.txt).
