@@ -2,10 +2,6 @@
 bi0SpaCE sustainability and circularity estimation service
 
 [![Code licence: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-2E6E65.svg)](LICENSE)
-[![Data: CC BY 4.0](https://img.shields.io/badge/data-CC%20BY%204.0-2B3752.svg)](https://creativecommons.org/licenses/by/4.0/)
-[![DOI](https://img.shields.io/badge/DOI-pending-lightgrey.svg)](https://doi.org/)
-
-<!-- TODO: add the Zenodo DOI badge once minted. -->
 
 The bi0SpaCE Sustainability and Circularity Estimation Service (SCES) computes relevant environmental sustainability and
 circular economy indicators for a bio-based production process, **per production batch**, in a form that can
