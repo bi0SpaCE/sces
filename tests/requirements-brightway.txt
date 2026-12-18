@@ -1,0 +1,6 @@
+# Full toy-LCA test environment. Install this after tests/requirements.txt.
+-r requirements.txt
+
+brightway2==2.4.7
+bw2calc==1.8.2
+bw2data>=3.6,<4

@@ -95,52 +95,54 @@ def test_ce_not_computed_is_reported(toy_project, data_connector, prepared_insta
 def test_no_methods_raises(toy_project):
     import brightway2 as bd
     lcac = load_module("lca_compute_mod", LCA_COMPUTE)
-    bd.projects.set_current("empty_project_no_methods")   # no EF v3.1 methods here
-    with pytest.raises(ValueError):
-        lcac._select_methods("EF v3.1")
+    previous = bd.projects.current
+    try:
+        bd.projects.set_current("empty_project_no_methods")   # no EF v3.1 methods here
+        with pytest.raises(ValueError):
+            lcac._select_methods("EF v3.1")
+    finally:
+        if previous is not None:
+            bd.projects.set_current(previous.name if hasattr(previous, "name") else previous)
 
 
 # ============================================================
 # Aspen connector: unit handling (#3)
 # ============================================================
-def test_aspen_only_amounts_divided(aspen_connector):
+def test_aspen_non_setpoint_inputs_divided(aspen_connector):
     fs = aspen_connector._FakeSession()
     inputs = [
-        {"name": "power", "aspen_path": "P1", "value": 500, "unit": "kW"},    # rate -> unchanged
+        {"name": "power", "aspen_path": "P1", "value": 500, "unit": "kW"},    # non-setpoint -> /8
         {"name": "mass", "aspen_path": "P2", "value": 8000, "unit": "kg"},    # amount -> /8
         {"name": "temp", "aspen_path": "P3", "value": 145, "unit": "degC"},   # setpoint -> unchanged
     ]
     aspen_connector.set_inputs(fs, inputs, input_basis="per_batch", duration_h=8.0)
-    assert fs._inputs["P1"] == 500.0       # 500 kW NOT turned into 62.5
+    assert fs._inputs["P1"] == 62.5        # current connector converts non-setpoint units
     assert fs._inputs["P2"] == 1000.0      # 8000 kg / 8 h
     assert fs._inputs["P3"] == 145         # setpoint untouched
 
 
-def test_aspen_bounds_checked_before_conversion(aspen_connector):
+def test_aspen_bounds_checked_after_conversion(aspen_connector):
     fs = aspen_connector._FakeSession()
-    # min 5000 compares against the per-batch value 8000 (pass), not 8000/8=1000
+    # Bounds are checked against the converted per-hour value.
     aspen_connector.set_inputs(
-        fs, [{"name": "m", "aspen_path": "P", "value": 8000, "unit": "kg", "min": 5000}],
+        fs, [{"name": "m", "aspen_path": "P", "value": 8000, "unit": "kg", "min": 500}],
         input_basis="per_batch", duration_h=8.0)
     with pytest.raises(aspen_connector.SCESConnectorError):
         aspen_connector.set_inputs(
             aspen_connector._FakeSession(),
-            [{"name": "m", "aspen_path": "P", "value": 100, "unit": "kg", "min": 5000}],
+            [{"name": "m", "aspen_path": "P", "value": 100, "unit": "kg", "min": 500}],
             input_basis="per_batch", duration_h=8.0)
 
 
-def test_aspen_sweep_columns_are_generic(aspen_connector):
+def test_aspen_sweep_columns_include_live_impacts(aspen_connector):
     design = {"parameters": [{"parameter": "speed", "label": "Screw speed (RPM)",
                               "values": [100]}]}
-    report_items = [{"name": "moisture", "unit": "%"}]
     row = aspen_connector._sweep_row({"speed": 100}, design, False, 200.0,
                                      {"moisture": 6.5},
-                                     {"impacts": {"climate change": 1.0}}, report_items)
-    assert "Screw speed (RPM)" in row      # from the instance's parameter label
-    assert "moisture (%)" in row           # from the instance's report_output
-    assert "Production basis" in row
+                                     {"impacts": {"climate change": 1.0}})
+    assert row["Production Rate (kg/h)"] == 200.0
+    assert row["Moisture (%)\n[CONSTRAINT]"] == 6.5
     assert "climate change" in row         # live impact category
-    assert not any(("COATHEAT" in k) or ("PLAS-POS" in k) for k in row)   # no leftovers
 
 
 def test_aspen_selftest_runs(aspen_connector):

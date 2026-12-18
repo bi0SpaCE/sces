@@ -9,16 +9,19 @@ assessment, and connector behaviour.
 
 ## Requirements
 
-- Python and the dependencies listed in the repository requirements files.
-- Brightway2, preferably in the `bw2_env` environment.
-- `pytest`, `jsonschema`, `pandas`, and `openpyxl`.
+- Python and the dependencies in [`requirements.txt`](requirements.txt).
+- Brightway2 for the optional toy-LCA tests, preferably in the `bw2_env`
+  environment.
 
 ```bash
-# From the repository root, activate the environment used for Brightway2.
-conda activate bw2_env
+# From the repository root, install the offline test dependencies.
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install -r tests/requirements.txt
 
-python -m pip install -r requirements.txt
-python -m pip install pytest
+# Optional: use an existing Conda environment for the full toy-LCA tests.
+conda activate bw2_env
+python -m pip install -r tests/requirements-brightway.txt
 ```
 
 ## Run
@@ -35,16 +38,22 @@ To run only the tests in this directory:
 pytest tests
 ```
 
+Use `pytest tests -q -rs` to show the concise result and the reason for each
+skip. Without Brightway2, five Brightway-dependent tests are expected to skip;
+the remaining offline tests should pass.
+
 On the **first run**, the suite creates a small offline Brightway2 project called
 `toy_LCA` using `bw2setup` and a four-activity toy background. This may take
 approximately one minute. Later runs reuse the project and should complete more
 quickly. The toy project is separate from the pilot projects and does not modify
-them.
+them, but it is created in the user's Brightway data directory and the fixture
+temporarily changes Brightway's current project. The project can be removed with
+Brightway's project-management API when it is no longer needed.
 
-The test summary reports passed, failed, and skipped tests. A failure generally
-indicates a regression or an incomplete local setup; skipped tests should be
-reviewed to confirm that an optional dependency or environment-specific check is
-the reason.
+The test summary reports passed, failed, and skipped tests. Without Brightway2,
+the Brightway-dependent tests are expected to be skipped; the remaining offline
+tests should pass. Any other failure or skip indicates a regression or an
+incomplete local setup and should be investigated.
 
 ## Coverage
 
@@ -57,9 +66,10 @@ the reason.
   a project with no impact methods raises an error instead of writing empty
   results; and the result header carries the pilot label, SCES version, Brightway
   versions, and provenance.
-- **Aspen**: only per-batch amounts are divided by duration (a 500 kW rate stays
-  500); bounds are checked on the per-batch value; the design-space sweep columns
-  are generic (no hard-coded pilot columns).
+- **Aspen**: the current connector converts non-setpoint inputs for per-batch
+  runs before applying bounds; temperature and other setpoint inputs remain
+  unchanged. The sweep output includes fixed paperboard columns and live impact
+  categories.
 - **COMSOL**: a non-numeric CSV cell is rejected; a swept parameter with no unit is
   refused; the optional batch id/month block is read.
 

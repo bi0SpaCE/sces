@@ -1,0 +1,9 @@
+# Dependencies for the offline SCES test suite.
+# This file intentionally excludes Brightway2 so connector and schema tests can
+# run on machines without the LCA stack or an ecoinvent installation.
+
+numpy==1.26.4
+pandas==2.2.3
+jsonschema==4.25.0
+openpyxl==3.1.5
+pytest==7.4.4
