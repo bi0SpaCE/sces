@@ -79,20 +79,24 @@ log = logging.getLogger("sces-aspen-connector")
 
 DEFAULT_SCHEMA = "schema-aspen.json"
 
-# Aspen input units that are SETPOINTS (intensive) and must NOT be divided by the
-# batch duration when input_basis = 'per_batch' (only amounts/flows are divided).
+# Aspen input units that must NOT be divided by the batch duration in 'per_batch'
+# mode, because they are not per-batch EXTENSIVE TOTALS: the setpoints (intensive)
+# -- temperature, pressure, dimensionless.
 _SETPOINT_UNITS = {"degc", "°c", "c", "degf", "f", "k", "bar", "barg",
                    "pa", "kpa", "mpa", "psi", "atm", "%", "-", ""}
 
-# Fixed leading columns of the design-space sweep Excel.
-# The impact columns are appended AFTER these, taken live from
-# the LCA result so they adapt to the chosen LCIA method (EF v3.1 = 16, ReCiPe
-# midpoint = 18).
-_SWEEP_FIXED_HEADERS = [
-    "Timestamp", "Model", "Month", "FW Temp (°C)", "Elec Mix",
-    "d1: COATHEAT (kW)", "Moisture (%)\n[CONSTRAINT]", "d2: Reuse Rate (%)",
-    "Impurity (kg/h)\n[CONSTRAINT]", "x1: PLAS-POS frac", "Production Rate (kg/h)",
-]
+# Power units. Like setpoints and explicit per-time flows (a unit with '/'), these
+# are RATES, not per-batch totals, so they are not divided either.
+_POWER_UNITS = {"w", "kw", "mw", "gw"}
+
+
+def _is_rate_unit(unit):
+    """True if `unit` is a rate or setpoint, i.e. NOT a per-batch extensive total,
+    so it must not be divided by the batch duration. Covers setpoints (temperature,
+    pressure, dimensionless), power (W/kW/MW/GW) and any explicit per-time rate (a
+    unit containing '/', e.g. kg/h or m3/h). Totals (kg, kWh, m3, MJ) ARE divided."""
+    u = str(unit or "").strip().lower()
+    return u in _SETPOINT_UNITS or u in _POWER_UNITS or "/" in u
 
 
 class SCESConnectorError(Exception):
@@ -317,9 +321,11 @@ class AspenSession:
 # ---------------------------------------------------------------------------
 def set_inputs(session, aspen_inputs, input_basis="per_batch", duration_h=None):
     """Set each aspen_input in the model. When input_basis == 'per_batch' the
-    values are per-batch TOTALS (from the Batch DT) and are divided by the batch
-    duration to get the per-hour rate Aspen expects; setpoints (temperature,
-    pressure, dimensionless) are never divided. 'per_hour' sets values as-is."""
+    per-batch EXTENSIVE TOTALS (from the Batch DT) are divided by the batch duration
+    to get the per-hour rate Aspen expects. Values that are not totals -- setpoints
+    (temperature, pressure, dimensionless) and values already given as rates (power,
+    per-time flows) -- are never divided. Bounds (min/max/allowed) are checked
+    against the per-batch value, BEFORE any conversion. 'per_hour' sets values as-is."""
     per_batch = (input_basis == "per_batch")
     if per_batch and (duration_h is None or duration_h <= 0):
         raise SCESConnectorError(
@@ -328,14 +334,19 @@ def set_inputs(session, aspen_inputs, input_basis="per_batch", duration_h=None):
     for inp in aspen_inputs:
         name, path, value = inp["name"], inp["aspen_path"], inp["value"]
         unit = str(inp.get("unit", "")).strip().lower()
-        if per_batch and unit not in _SETPOINT_UNITS:
-            value = value / duration_h          # per-batch total -> per-hour rate
+        # Bounds are expressed in the SAME (per-batch) units as the input value, so
+        # they are checked BEFORE any per-hour conversion -- comparing a converted
+        # per-hour rate against a per-batch bound would be dimensionally inconsistent.
         if "min" in inp and value < inp["min"]:
             raise SCESConnectorError(f"Input '{name}' = {value} below min {inp['min']}.")
         if "max" in inp and value > inp["max"]:
             raise SCESConnectorError(f"Input '{name}' = {value} above max {inp['max']}.")
         if "allowed" in inp and value not in inp["allowed"]:
             raise SCESConnectorError(f"Input '{name}' = {value} not in allowed {inp['allowed']}.")
+        # Only per-batch EXTENSIVE TOTALS are divided to a per-hour rate; setpoints
+        # and values already given as rates (power, per-time flows) are left as-is.
+        if per_batch and not _is_rate_unit(unit):
+            value = value / duration_h          # per-batch total -> per-hour rate
         session.set_input(path, value)
     note = " (per-batch totals / {:.3f} h -> per-hour)".format(duration_h) if per_batch else ""
     log.info("Set %d Aspen input(s)%s.", len(aspen_inputs), note)
@@ -634,7 +645,7 @@ def _run_sweep(instance, instance_dir, inventory_only, out_prefix, aspen_factory
             meta = _build_meta(instance, batch, month)
             result = entry(inventory, scenario=None, meta=meta)
             results.append(result)
-            rows.append(_sweep_row(point, design, used_alt, basis, report_vals, result))
+            rows.append(_sweep_row(point, design, used_alt, basis, report_vals, result, report_items))
         except Exception as exc:  # noqa: BLE001 - one bad point must not kill the sweep
             log.error("[%d/%d] FAILED (%s): %s", idx, len(points), tag, exc)
             failures.append({"point": point, "error": str(exc)})
@@ -653,28 +664,45 @@ def _run_sweep(instance, instance_dir, inventory_only, out_prefix, aspen_factory
     return {"rows": rows, "results": results, "failures": failures}
 
 
-def _sweep_row(point, design, used_alt, basis, report_vals, result):
-    """Build one output row (dict header->value) matching _SWEEP_FIXED_HEADERS
-    plus the live impact categories. The fixed-column variable mapping follows the design-space sweep
-    layout, used only for pilots that define a design_space block."""
-    month = point.get("month")
+def _sweep_row(point, design, used_alt, basis, report_vals, result, report_items=None):
+    """Build one output row (header -> value) GENERICALLY from the instance, with
+    NO pilot-specific columns. Columns, in order:
+      * bookkeeping: Timestamp, Model (baseline / alternate), Month (if swept);
+      * one column per swept design parameter, labelled from its 'label' (or its
+        name if it has none);
+      * one column per report_output, labelled '<name> (<unit>)' (or just the name);
+      * Production basis;
+      * the live LCIA impact categories (method-adaptive), then the ISO 59020 CE
+        indicators as 'CE:<code>'.
+    Everything is read from the instance, so the same connector serves every pilot."""
     impacts = result.get("impacts", {}) if isinstance(result, dict) else {}
+    ce = result.get("ce", {}) if isinstance(result, dict) else {}
+    month = point.get("month")
+
     row = {
         "Timestamp": datetime.now().strftime("%Y-%m-%d_%H-%M-%S"),
-        "Model": "reuse" if used_alt else "baseline",
-        "Month": month,
-        "FW Temp (°C)": _lookup_value(design, "month", month, path_contains="TEMP"),
-        "Elec Mix": "{} mix".format(_MONTHS.get(month, month)),
-        "d1: COATHEAT (kW)": point.get("d1"),
-        "Moisture (%)\n[CONSTRAINT]": report_vals.get("moisture"),
-        "d2: Reuse Rate (%)": point.get("d2"),
-        "Impurity (kg/h)\n[CONSTRAINT]": report_vals.get("impurity"),
-        "x1: PLAS-POS frac": point.get("x1"),
-        "Production Rate (kg/h)": basis,
+        "Model": "alternate" if used_alt else "baseline",
     }
-    for k, v in impacts.items():                 # live LCIA categories (method-adaptive)
+    if month is not None:
+        row["Month"] = month                      # kept so _write_sweep_excel can sheet per month
+
+    # one column per swept design parameter, labelled from the instance
+    for p in design.get("parameters", []):
+        pname = p["parameter"]
+        if pname == "month":
+            continue                              # already shown as the Month column
+        row[p.get("label") or pname] = point.get(pname)
+
+    # one column per report_output, labelled '<name> (<unit>)'
+    for it in (report_items or []):
+        nm = it["name"]
+        unit = it.get("unit")
+        row["{} ({})".format(nm, unit) if unit else nm] = report_vals.get(nm)
+
+    row["Production basis"] = basis
+
+    for k, v in impacts.items():                  # live LCIA categories (method-adaptive)
         row[k] = v
-    ce = result.get("ce", {}) if isinstance(result, dict) else {}
     for k, v in ce.items():                       # ISO 59020 CE indicators, next to the impacts
         row["CE:" + k] = v
     return row
@@ -997,20 +1025,22 @@ def _fair_metadata_sheet(wb, results, pilot, point_count=None):
 def _write_sweep_excel(rows, path, pilot, method, results, n_fail=0):
     """Design-space sweep workbook: a 'Metadata' tab first (the shared FAIR
     header), then ONE SHEET PER MONTH. Each month sheet has one row per design
-    point: the fixed design/constraint columns, then the LCIA impact columns,
+    point: the swept-parameter and report-output columns, then the LCIA impact columns,
     then the ISO 59020 CE columns (CE:<code>) appended next to the impacts.
     Impact columns are whatever the active LCIA method emitted (EF v3.1 = 16,
     ReCiPe midpoint = 18), kept in first-appearance order."""
     import openpyxl
     from openpyxl.styles import Font, Alignment
 
-    # Full header = fixed columns + impact keys + CE keys, in first-appearance order.
-    extra_cols = []
+    # Header = every column that appears in the rows, in first-appearance order
+    # (bookkeeping, swept parameters, report outputs, production basis, then the
+    # method-adaptive impact and CE columns). Built from the rows themselves, so
+    # there are no hard-coded pilot-specific columns.
+    headers = []
     for r in rows:
         for k in r:
-            if k not in _SWEEP_FIXED_HEADERS and k not in extra_cols:
-                extra_cols.append(k)
-    headers = _SWEEP_FIXED_HEADERS + extra_cols
+            if k not in headers:
+                headers.append(k)
 
     wb = openpyxl.Workbook()
     _fair_metadata_sheet(wb, results, pilot, point_count=len(rows))   # Metadata = first sheet
