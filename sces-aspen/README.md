@@ -45,11 +45,13 @@ lci-model-<pilot>.py         (per-FU normalisation, background system, circulari
 result  →  timestamped JSON + Excel
 ```
 
-The connector does **no** unit conversion or normalisation. It only reads
-Aspen nodes and groups them by flow. All per–functional-unit normalisation,
-unit/stoichiometric conversion, the background (ecoinvent) system and the
-circularity calculations are implemented in the **pilot LCI model**; the LCIA and
-CE computation is implemented in the generic `lca-compute`.
+The connector does **not** convert or normalise extracted inventory values. It
+does, however, convert extensive per-batch input totals to the per-hour rates
+required by Aspen; power, explicit per-time rates, and setpoints are left
+unchanged. All per–functional-unit normalisation, unit/stoichiometric conversion,
+the background (ecoinvent) system and the circularity calculations are implemented
+in the **pilot LCI model**; the LCIA and CE computation is implemented in the
+generic `lca-compute`.
 
 ---
 
@@ -112,8 +114,9 @@ The connector picks the mode from the instance's `design_space` block:
 - **`design_space` non-empty → design-space sweep.** The parameter grid is
   expanded and each point gets a new Aspen session (cold start + Reinit),
   its own run, extraction and LCA. Failed points are logged and skipped so the
-  sweep continues. Output is one Excel (one sheet per month) plus a JSON object
-  containing `results` and `failures`.
+  sweep continues. Output is one Excel workbook with one sheet per month when
+  a `month` parameter is present, or a single `Runs` sheet otherwise, plus a
+  JSON object containing `results` and `failures`.
 
 ---
 
@@ -144,14 +147,17 @@ main blocks:
 
 ## Output
 
-Each run writes **new, timestamped** files (never overwrites a previous run):
+Each single-batch run writes **new, timestamped** files (never overwrites a
+previous run):
 
 - `<pilot>_SCES_results_<YYYYmmdd_HHMMSS>.json` — the full result(s).
 - `<pilot>_SCES_results_<YYYYmmdd_HHMMSS>.xlsx` — a readable vertical results
   sheet (run info, impacts, CE indicators).
 
-A design-space sweep instead writes a sweep Excel (one sheet per month) and a
-JSON object containing `results` and `failures` for all points.
+A design-space sweep instead writes `<pilot>_designspace_runs.xlsx` and
+`<pilot>_designspace_runs.json` by default, using the sheet layout described
+above. These default sweep files may be overwritten by a later sweep; provide
+an output prefix when separate sweep runs must be retained.
 
 ---
 

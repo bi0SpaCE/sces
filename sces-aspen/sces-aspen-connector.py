@@ -19,19 +19,21 @@ What it does
    lca-compute imports the pilot LCI model named in run.lci_model (e.g.
    lci-model-paperboard, which does ALL per-FU normalisation, unit/
    stoichiometric conversion and the background model; lca-compute then runs
-   the LCIA + CE. This connector does NO conversion — it only reads and groups.
-5. Writes the result (one per instance) to CSV + JSON.
+   the LCIA + CE. This connector does not convert extracted inventory values.
+5. Writes single-run results to JSON + Excel, with CSV as a fallback if Excel
+   output is unavailable.
 
 Two run modes (told apart by `design_space`)
 ---------------------------------------------
 * design_space ABSENT or empty  -> SINGLE RUN (a real batch from the Batch DT):
-  open Aspen once, set inputs, run, extract, one LCA, write CSV + JSON.
+  open Aspen once, set inputs, run, extract, one LCA, write JSON + Excel.
   This is the normal "run only the SCES component" path and is UNCHANGED.
 * design_space NON-EMPTY        -> DESIGN-SPACE SWEEP:
   expand the parameter grid and, FOR EACH POINT, open a FRESH Aspen session
   (cold start, Reinit), apply the point, run, extract, run the LCA, record a
   row. Failures are logged and skipped (the sweep continues). The result is an
-  Excel file (one sheet per month),
+  Excel file with one sheet per month when a month parameter is present, or a
+  single Runs sheet otherwise,
   plus a JSON list of every point's full result.
 
 Inventory handed to the LCA script

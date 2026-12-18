@@ -66,10 +66,10 @@ incomplete local setup and should be investigated.
   a project with no impact methods raises an error instead of writing empty
   results; and the result header carries the pilot label, SCES version, Brightway
   versions, and provenance.
-- **Aspen**: the current connector converts non-setpoint inputs for per-batch
-  runs before applying bounds; temperature and other setpoint inputs remain
-  unchanged. The sweep output includes fixed paperboard columns and live impact
-  categories.
+- **Aspen**: only extensive per-batch totals are divided by duration; power and
+  explicit per-time rates are preserved, as are temperature, pressure, and other
+  setpoint inputs. Bounds are checked before conversion, and sweep columns are
+  generated from the instance rather than hard-coded to one pilot.
 - **COMSOL**: a non-numeric CSV cell is rejected; a swept parameter with no unit is
   refused; the optional batch id/month block is read.
 

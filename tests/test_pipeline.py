@@ -108,41 +108,45 @@ def test_no_methods_raises(toy_project):
 # ============================================================
 # Aspen connector: unit handling (#3)
 # ============================================================
-def test_aspen_non_setpoint_inputs_divided(aspen_connector):
+def test_aspen_only_amounts_divided(aspen_connector):
     fs = aspen_connector._FakeSession()
     inputs = [
-        {"name": "power", "aspen_path": "P1", "value": 500, "unit": "kW"},    # non-setpoint -> /8
+        {"name": "power", "aspen_path": "P1", "value": 500, "unit": "kW"},    # rate -> unchanged
         {"name": "mass", "aspen_path": "P2", "value": 8000, "unit": "kg"},    # amount -> /8
         {"name": "temp", "aspen_path": "P3", "value": 145, "unit": "degC"},   # setpoint -> unchanged
     ]
     aspen_connector.set_inputs(fs, inputs, input_basis="per_batch", duration_h=8.0)
-    assert fs._inputs["P1"] == 62.5        # current connector converts non-setpoint units
+    assert fs._inputs["P1"] == 500.0       # 500 kW is already a rate
     assert fs._inputs["P2"] == 1000.0      # 8000 kg / 8 h
     assert fs._inputs["P3"] == 145         # setpoint untouched
 
 
-def test_aspen_bounds_checked_after_conversion(aspen_connector):
+def test_aspen_bounds_checked_before_conversion(aspen_connector):
     fs = aspen_connector._FakeSession()
-    # Bounds are checked against the converted per-hour value.
+    # Bounds are checked against the supplied per-batch value.
     aspen_connector.set_inputs(
-        fs, [{"name": "m", "aspen_path": "P", "value": 8000, "unit": "kg", "min": 500}],
+        fs, [{"name": "m", "aspen_path": "P", "value": 8000, "unit": "kg", "min": 5000}],
         input_basis="per_batch", duration_h=8.0)
     with pytest.raises(aspen_connector.SCESConnectorError):
         aspen_connector.set_inputs(
             aspen_connector._FakeSession(),
-            [{"name": "m", "aspen_path": "P", "value": 100, "unit": "kg", "min": 500}],
+            [{"name": "m", "aspen_path": "P", "value": 100, "unit": "kg", "min": 5000}],
             input_basis="per_batch", duration_h=8.0)
 
 
-def test_aspen_sweep_columns_include_live_impacts(aspen_connector):
+def test_aspen_sweep_columns_are_generic(aspen_connector):
     design = {"parameters": [{"parameter": "speed", "label": "Screw speed (RPM)",
                               "values": [100]}]}
+    report_items = [{"name": "moisture", "unit": "%"}]
     row = aspen_connector._sweep_row({"speed": 100}, design, False, 200.0,
                                      {"moisture": 6.5},
-                                     {"impacts": {"climate change": 1.0}})
-    assert row["Production Rate (kg/h)"] == 200.0
-    assert row["Moisture (%)\n[CONSTRAINT]"] == 6.5
+                                     {"impacts": {"climate change": 1.0}},
+                                     report_items)
+    assert row["Screw speed (RPM)"] == 100
+    assert row["moisture (%)"] == 6.5
+    assert row["Production basis"] == 200.0
     assert "climate change" in row         # live impact category
+    assert not any(("COATHEAT" in k) or ("PLAS-POS" in k) for k in row)
 
 
 def test_aspen_selftest_runs(aspen_connector):
