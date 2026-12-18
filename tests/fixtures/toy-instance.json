@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0",
+  "pilot": "Toy producer",
+  "provenance": {
+    "filled_by": "bi0SpaCE WP3 \u2014 SCES self-test",
+    "date": "2026-12-15",
+    "data_source": "Synthetic test data \u2014 NOT real operating data. Numbers chosen so the result can be checked by hand."
+  },
+  "fair": {
+    "access": "open",
+    "data_type": "model-output",
+    "license": "CC-BY-4.0",
+    "dataset_version": "v1.0",
+    "keywords": [
+      "self-test",
+      "synthetic"
+    ]
+  },
+  "run": {
+    "project": "toy_LCA",
+    "ecoinvent_version": "3.5",
+    "system_model": "cutoff",
+    "lcia_method": "EF v3.1",
+    "lci_model": "lci-model-toy",
+    "electricity_mix": {
+      "wind": 0.6,
+      "pv": 0.2
+    }
+  },
+  "lca_script": {
+    "file": "lca-compute.py"
+  },
+  "data": {
+    "mode": "per_batch",
+    "source": {
+      "records": [
+        {
+          "batch_id": "B-001",
+          "electricity_kWh": 360,
+          "water_m3": 2.4,
+          "waste_kg": 10,
+          "production_litre": 1200,
+          "batch_start": "2026-01-15T06:00:00Z",
+          "batch_stop": "2026-01-15T14:00:00Z"
+        },
+        {
+          "batch_id": "B-002",
+          "electricity_kWh": 500,
+          "water_m3": 3.0,
+          "waste_kg": 15,
+          "production_litre": 1500,
+          "batch_start": "2026-02-10T08:00:00+01:00",
+          "batch_stop": "2026-02-10T14:30:00+01:00"
+        }
+      ]
+    },
+    "production": {
+      "column": "production_litre",
+      "unit": "litre",
+      "direction": "output"
+    },
+    "batch_time": {
+      "start_column": "batch_start",
+      "stop_column": "batch_stop"
+    }
+  },
+  "flows": [
+    {
+      "flow": "electricity",
+      "columns": [
+        "electricity_kWh"
+      ],
+      "unit": "kWh",
+      "kind": "energy",
+      "direction": "input"
+    },
+    {
+      "flow": "process_water",
+      "columns": [
+        "water_m3"
+      ],
+      "unit": "m3",
+      "kind": "water",
+      "direction": "input"
+    },
+    {
+      "flow": "solid_waste",
+      "columns": [
+        "waste_kg"
+      ],
+      "unit": "kg",
+      "kind": "waste",
+      "direction": "output"
+    }
+  ],
+  "scenarios": [
+    "national_grid",
+    "symbiosis_tenant"
+  ],
+  "ce_indicators": [
+    {
+      "code": "I_EI",
+      "applicable": true,
+      "formula": "E_in,total / M_product",
+      "unit": "MJ/litre"
+    },
+    {
+      "code": "I_WI",
+      "applicable": true,
+      "formula": "V_in,total / M_product",
+      "unit": "m3/litre"
+    },
+    {
+      "code": "P_REN",
+      "applicable": true,
+      "formula": "(E_ren,in - E_ren,out)/(E_total,in - E_total,out) x100",
+      "unit": "%",
+      "params": {
+        "grid_renewable_frac": 0.5
+      }
+    },
+    {
+      "code": "R_WRR",
+      "applicable": false,
+      "formula": "V_used / V_withdr,ext",
+      "unit": "-"
+    }
+  ]
+}

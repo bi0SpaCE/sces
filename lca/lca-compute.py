@@ -42,6 +42,8 @@
 #        calls build(), then compute() — "the LCA file imports the LCI file")
 
 import importlib
+import os
+import subprocess
 from datetime import datetime, timezone
 
 import brightway2 as bd
@@ -51,8 +53,53 @@ import bw2calc as bc
 PROJECT_NAME = "bi0SpaCE"
 GRANT_AGREEMENT = "101182453"
 TOOL_ID = "SCES"
-# The SCES dataset already on Zenodo, cited in D1.5 as the method/tool id example
-TOOL_REFERENCE = "bi0SpaCE_CE-Sust-Data_Public_v1.0_Simulation (Zenodo)"
+# Neutral fallback only. Each pilot's result points at its OWN Zenodo deposit via
+# the instance's fair.tool_reference (its DOI); this is used only when none is set.
+TOOL_REFERENCE = "bi0SpaCE SCES"
+
+
+# ---- SCES code version + Brightway versions (reproducibility, FAIR) ----------
+_VERSION_CACHE = {}
+
+
+def _sces_version():
+    """SCES code version = the short git commit of this file's repository, with a
+    '-dirty' suffix when the working tree has uncommitted changes. Falls back to
+    'unversioned' when the code is not run from a git checkout (e.g. a Zenodo zip),
+    so the field is always present and never crashes a run."""
+    if "v" in _VERSION_CACHE:
+        return _VERSION_CACHE["v"]
+    here = os.path.dirname(os.path.abspath(__file__))
+    v = "unversioned"
+    try:
+        out = subprocess.run(["git", "-C", here, "rev-parse", "--short", "HEAD"],
+                             capture_output=True, text=True, timeout=5)
+        if out.returncode == 0 and out.stdout.strip():
+            v = out.stdout.strip()
+            dirty = subprocess.run(["git", "-C", here, "status", "--porcelain"],
+                                   capture_output=True, text=True, timeout=5)
+            if dirty.returncode == 0 and dirty.stdout.strip():
+                v += "-dirty"
+    except Exception:
+        pass
+    _VERSION_CACHE["v"] = v
+    return v
+
+
+def _brightway_versions():
+    """Versions of the key Brightway packages (for reproducibility). Any package
+    not installed is simply omitted."""
+    vers = {}
+    try:
+        from importlib.metadata import version, PackageNotFoundError
+        for pkg in ("brightway2", "bw2data", "bw2calc", "bw2io"):
+            try:
+                vers[pkg] = version(pkg)
+            except PackageNotFoundError:
+                pass
+    except Exception:
+        pass
+    return vers
 
 
 # ============================================================
@@ -78,11 +125,19 @@ def _select_methods(family):
     low = fam.lower()
 
     if fam == "EF v3.1":
-        return [m for m in bd.methods
-                if m[0] == "EF v3.1"
-                and "inorganics" not in m[1] and "organics" not in m[1]
-                and ", metals" not in m[1] and "biogenic" not in m[1]
-                and "fossil" not in m[1] and "land use and" not in m[1]]
+        sel = [m for m in bd.methods
+               if m[0] == "EF v3.1"
+               and "inorganics" not in m[1] and "organics" not in m[1]
+               and ", metals" not in m[1] and "biogenic" not in m[1]
+               and "fossil" not in m[1] and "land use and" not in m[1]]
+        if not sel:
+            raise ValueError(
+                "lca-compute: no 'EF v3.1' LCIA methods found in Brightway project "
+                "'{}'. The EF v3.1 methods must be imported into the project (via "
+                "bw2setup / the method import) before running. Refusing to continue "
+                "with an empty method set (which would write empty impacts).".format(
+                    bd.projects.current))
+        return sel
 
     if "recipe" in low:
         # SCES scope: MIDPOINT only (comparable with the EF/PEF anchor).
@@ -245,7 +300,7 @@ def _build_metadata(meta, lmeta, family, project, pilot, fu_amount):
     keywords += [k for k in fair.get("keywords", []) if k not in keywords]
 
     # The functional unit is defined in the pilot LCI model and echoed in its
-    # returned 'meta' (lmeta) -- NOT in the JSON instance any more.
+    # returned 'meta' (lmeta) -- NOT in the JSON instance.
     fu_meta = lmeta.get("functional_unit") or {}
     return {
         # --- Findable / Interoperable: project identity ---
@@ -253,8 +308,10 @@ def _build_metadata(meta, lmeta, family, project, pilot, fu_amount):
         "grant_agreement": GRANT_AGREEMENT,
         "keywords": keywords,
         # --- Interoperable: controlled vocab, tool id, version ---
-        "data_type": fair.get("data_type", "model-output"),  # raw|processed|simulation|model-output
+        "data_type": fair.get("data_type", "model-output"),  # nature: raw|processed|simulation|model-output
+        "validation_status": fair.get("validation_status", "illustrative"),  # illustrative|representative|validated
         "tool": TOOL_ID,
+        "tool_version": _sces_version(),                      # SCES code version (git commit)
         "tool_reference": fair.get("tool_reference", TOOL_REFERENCE),
         "dataset_version": fair.get("dataset_version", "v1.0"),
         # --- Accessible: access mode (set per pilot in the JSON fair block) ---
@@ -267,14 +324,22 @@ def _build_metadata(meta, lmeta, family, project, pilot, fu_amount):
             "amount": fu_meta.get("amount", fu_amount),
             "unit": fu_meta.get("unit"),
         },
+        # System boundary + relevant exclusions: methodological facts set in the
+        # pilot LCI model (where the functional unit is defined).
+        "system_boundary": lmeta.get("system_boundary"),
+        "exclusions": lmeta.get("exclusions", []),
         "lcia_method": family,
         "ecoinvent_version": run_cfg.get("ecoinvent_version"),
         "system_model": run_cfg.get("system_model"),
         "brightway_project": project,
+        "brightway_versions": _brightway_versions(),          # exact LCA engine versions
         "lci_model": run_cfg.get("lci_model"),
         "batch_id": lmeta.get("batch_id"),
         "scenario": lmeta.get("scenario"),
         "month": lmeta.get("month"),
+        # Provenance of the input instance (who filled it, when, from what data) ->
+        # traceability for the DPP. Comes from the instance's optional 'provenance' block.
+        "provenance": meta.get("provenance") or {},
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
 
@@ -330,8 +395,12 @@ def compute(lci, meta=None):
     ce_units = {code: ce_unit_map.get(code) for code in ce}
 
     # ---- 4. assemble FAIR-tagged result ----
+    # Use the real pilot LABEL from the instance ("Beverage producer"), not the
+    # internal foreground database name ("beverage"); fall back to db_name only if
+    # the connector passed no label.
+    pilot_label = meta.get("pilot") or db_name
     metadata = _build_metadata(
-        meta, lmeta, family, project, pilot=db_name, fu_amount=fu_spec.get("amount"))
+        meta, lmeta, family, project, pilot=pilot_label, fu_amount=fu_spec.get("amount"))
     return {
         "metadata": metadata,
         "impacts": impacts,

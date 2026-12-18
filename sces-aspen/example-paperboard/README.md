@@ -28,7 +28,7 @@ The deposit contains:
   capture seasonal variation.
 - **CE indicators (ISO 59020):** water reuse ratio (R_WRR) and the other
   indicators marked applicable in the instance; resource-outflow and economic
-  indicators are out of scope under the cradle-to-gate boundary.
+  indicators are out of scope under the gate-to-gate boundary.
 
 ## How to run it
 
@@ -46,14 +46,6 @@ The deposit contains:
    This writes a timestamped `paperboard_SCES_results_*.json` and `.xlsx`.
    To perform connector validation without Aspen or Brightway, add `--self-test`.
 
-**Prerequisites:** Windows + Aspen Plus V14, Python 3.12, the connector
+**Prerequisites:** Windows + Aspen Plus V14, Python 3.10, the connector
 requirements (`pip install -r ../requirements.txt`), and the Brightway project
 above.
-
-## Version pairing
-
-- Connector / schema: `sces` repository tag `<fill in — e.g. v1.0>`.
-- Example data: Zenodo version `<fill in — e.g. v1.0>`.
-
-Reproduce with a matching code tag and Zenodo version; mixing a newer connector
-with an older instance is not guaranteed to run.

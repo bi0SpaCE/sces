@@ -1,5 +1,5 @@
 bi0SpaCE SCES - data flow (Deliverable D3.3)
-Plain-text version of Figure 2; see the README section "How SCES works".
+Plain-text version of Figure 2; see the README section "SCES architecture".
 
 Legend:  (pilot-specific)   (simulator-specific)   (generic)   [external / not shipped]
 

@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "pilot": "Toy aspen producer",
+  "run": {
+    "project": "toy_LCA",
+    "ecoinvent_version": "3.5",
+    "system_model": "cutoff",
+    "lcia_method": "EF v3.1",
+    "lci_model": "lci-model-toy"
+  },
+  "aspen_model_file": "C:\\dummy.bkp",
+  "lca_script": { "file": "../lca/lca-compute.py" },
+  "batch": {
+    "batch_id": "B-TEST",
+    "batch_start": "2026-01-15T06:00:00Z",
+    "batch_stop": "2026-01-15T14:00:00Z"
+  },
+  "aspen_inputs": [
+    { "name": "heater_power", "aspen_path": "\\Data\\Blocks\\H1\\Input\\DUTY", "value": 500, "unit": "kW" },
+    { "name": "feed_mass", "aspen_path": "\\Data\\Streams\\FEED\\Input\\TOTFLOW", "value": 8000, "unit": "kg" },
+    { "name": "temp", "aspen_path": "\\Data\\Blocks\\H1\\Input\\TEMP", "value": 145, "unit": "degC" }
+  ],
+  "aspen_nodes": [
+    { "flow": "__basis__", "aspen_path": "\\Data\\Streams\\PROD\\Output\\MASSFLMX\\MIXED", "node_type": "value", "unit": "kg/h", "direction": "output" },
+    { "flow": "electricity", "aspen_path": "\\Data\\Blocks\\H1\\Output\\QNET", "node_type": "value", "unit": "kW", "direction": "input" }
+  ],
+  "ce_indicators": [
+    { "code": "I_EI", "applicable": true, "unit": "MJ/kg" }
+  ]
+}

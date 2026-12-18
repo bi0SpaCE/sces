@@ -114,7 +114,7 @@ steps.
   need COMSOL. Tested with the version in `SOFTWARE_VERSIONS.md`.
 - **A Brightway2 project** with `biosphere3`, an ecoinvent background and the
   LCIA methods imported — initial setup in `../lca/README.md`.
-- Python 3.12 and the packages in `requirements.txt`.
+- Python 3.10 and the packages in `requirements.txt`.
 
 ```bash
 pip install -r requirements.txt

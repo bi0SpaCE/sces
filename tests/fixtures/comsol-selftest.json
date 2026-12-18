@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "pilot": "Toy comsol producer",
+  "run": {
+    "project": "toy_LCA",
+    "ecoinvent_version": "3.5",
+    "system_model": "cutoff",
+    "lcia_method": "EF v3.1",
+    "lci_model": "lci-model-toy"
+  },
+  "comsol_model_file": "C:\\dummy.mph",
+  "comsol_run": { "exe": "C:\\comsolbatch.exe", "job": "b1", "result_csv": "C:\\out.csv" },
+  "lca_script": { "file": "../lca/lca-compute.py" },
+  "comsol_inputs": [
+    { "name": "speed", "comsol_param": "speed", "value": 120, "unit": "RPM" }
+  ],
+  "comsol_outputs": [
+    { "flow": "__basis__", "csv_column": 1, "unit": "kg/h", "direction": "output" },
+    { "flow": "elec_mech", "csv_column": 2, "unit": "kWh/kg", "direction": "input" },
+    { "flow": "heat_thermal", "csv_column": 3, "unit": "kWh/kg", "direction": "input" }
+  ],
+  "ce_indicators": [
+    { "code": "I_EI", "applicable": true, "unit": "MJ/kg" }
+  ]
+}

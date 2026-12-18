@@ -78,7 +78,7 @@ steps.
 - **A Brightway2 project** with the `biosphere3` database, an ecoinvent
   background and the LCIA methods already imported. Setting this up is a
   initial setup described in `../lca/README.md`.
-- Python 3.12 and the packages in `requirements.txt`.
+- Python 3.10 and the packages in `requirements.txt`.
 
 ```bash
 pip install -r requirements.txt

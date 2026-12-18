@@ -202,10 +202,23 @@ class ComsolSession:
             raise SCESConnectorError(
                 "CSV column {} out of range (the exported row has {} column(s)): "
                 "check csv_column in the instance.".format(col, len(self._csv)))
-        return float(self._csv[col - 1])
+        return _reject_nan(self._csv[col - 1], "CSV column {}".format(col))
 
     def close(self):
         pass   # batch process already exited; nothing persistent to close
+
+
+def _reject_nan(val, where):
+    """Return val as a float, but FAIL LOUDLY on NaN. A non-numeric COMSOL CSV
+    cell parses to NaN (finding 3.3); treating that as a valid 0/ok silently
+    corrupts the result, so a NaN here is a hard error instead."""
+    v = float(val)
+    if v != v:   # NaN
+        raise SCESConnectorError(
+            "Non-numeric / NaN value for {}: a COMSOL CSV cell did not parse as a "
+            "number (check the export's format and delimiter - e.g. a decimal comma "
+            "or ';' separator). Refusing to treat NaN as a valid value.".format(where))
+    return v
 
 
 def _parse_comsol_csv(path):
@@ -331,7 +344,7 @@ def _inventory_from_row(headers, row, comsol_outputs):
             raise SCESConnectorError(
                 "Output '{}' column unresolved or out of range (row has {} column(s)).".format(
                     out["flow"], len(row)))
-        val = float(row[col - 1])
+        val = _reject_nan(row[col - 1], "output '{}'".format(out["flow"]))
         flow = out["flow"]
         if flow in inv:
             inv[flow]["value"] += val
@@ -421,16 +434,21 @@ def load_lca_entry(instance, instance_dir):
 
 
 def _build_meta(instance):
-    """Assemble the meta dict handed to the LCA entry. COMSOL has no Batch DT
-    clock, so there is no month/batch here — the pilot LCI model (e.g. the bioplastic producer pilot,
-    fixed national grid) does not need one."""
+    """Assemble the meta dict handed to the LCA entry. A COMSOL result must still be
+    tied to a production batch for the DPP (finding 3.4), so an OPTIONAL top-level
+    'batch' block in the instance ({'batch_id': ..., 'month': ...}) is read here and
+    carried through. When absent, batch_id/month stay None (unchanged behaviour).
+    NOTE: schema-comsol.json must allow this 'batch' block for an instance to carry it."""
+    batch = instance.get("batch", {}) or {}
     return {
+        "pilot": instance.get("pilot"),                   # real pilot label -> result header
         "run": instance["run"],
         "ce_indicators": instance.get("ce_indicators", []),
         "fair": instance.get("fair", {}),
-        "batch": {},
-        "batch_id": None,
-        "month": None,
+        "provenance": instance.get("provenance", {}),     # who filled the instance -> result header
+        "batch": batch,
+        "batch_id": batch.get("batch_id"),
+        "month": batch.get("month"),
     }
 
 
@@ -438,6 +456,60 @@ def _unit_map(comsol_inputs):
     """comsol_param -> unit token, so lookups/derived that target a parameter also
     get its unit on the command line."""
     return {inp["comsol_param"]: inp.get("unit", "") for inp in comsol_inputs}
+
+
+def _declared_unit_map(instance):
+    """comsol_param -> unit token for EVERY parameter the connector may set, plus the
+    set of parameters whose unit is explicitly DECLARED. A unit is declared either by
+    listing the comsol_param in comsol_inputs (its 'unit', '' = dimensionless) or by a
+    'unit' key on a design_space parameter/lookup/derived element."""
+    unit_map, declared = {}, set()
+    for inp in instance.get("comsol_inputs", []):
+        cp = inp["comsol_param"]
+        unit_map[cp] = inp.get("unit", "")
+        declared.add(cp)                       # listed in comsol_inputs -> unit is known
+    design = instance.get("design_space", {}) or {}
+    for group in ("parameters", "lookup", "derived"):
+        for el in design.get(group, []) or []:
+            cp = el.get("comsol_param")
+            if cp and "unit" in el:            # explicit unit on the design_space element
+                unit_map[cp] = el["unit"]
+                declared.add(cp)
+    return unit_map, declared
+
+
+def _design_space_params_set(instance):
+    """Every comsol_param the design_space will actually set (direct parameters,
+    lookups and deriveds that carry a comsol_param)."""
+    design = instance.get("design_space", {}) or {}
+    params = set()
+    for p in design.get("parameters", []) or []:
+        if p.get("comsol_param"):
+            params.add(p["comsol_param"])
+    for lk in design.get("lookup", []) or []:
+        if lk.get("comsol_param"):
+            params.add(lk["comsol_param"])
+    for d in design.get("derived", []) or []:
+        if d.get("comsol_param"):
+            params.add(d["comsol_param"])
+    return params
+
+
+def _checked_unit_map(instance):
+    """Return the merged comsol_param -> unit map, after REFUSING to run if any
+    design-space parameter the connector will set has no declared unit (finding 3.5):
+    a dropped unit token makes COMSOL silently read the value in SI base units. Declare
+    the unit by listing the comsol_param in comsol_inputs, or by adding a 'unit' to its
+    design_space element (use unit:'' for a dimensionless parameter)."""
+    unit_map, declared = _declared_unit_map(instance)
+    missing = sorted(p for p in _design_space_params_set(instance) if p not in declared)
+    if missing:
+        raise SCESConnectorError(
+            "Design-space parameter(s) with no declared unit: {}. COMSOL would read "
+            "these in SI base units. Declare each unit by listing the comsol_param in "
+            "comsol_inputs, or add a 'unit' to its design_space element "
+            "(use unit:'' for a dimensionless parameter).".format(", ".join(missing)))
+    return unit_map
 
 
 def _label_map(comsol_inputs):
@@ -578,7 +650,7 @@ def _inventory_from_point(point_rows, tables, comsol_outputs, src_of):
             raise SCESConnectorError(
                 "Output '{}' column unresolved or out of range in source '{}' "
                 "(row has {} column(s)).".format(out["flow"], src, len(row)))
-        val = float(row[col - 1])
+        val = _reject_nan(row[col - 1], "output '{}' in source '{}'".format(out["flow"], src))
         flow = out["flow"]
         if flow in inv:
             inv[flow]["value"] += val
@@ -656,7 +728,9 @@ def _run_design_space_live(instance, instance_dir, inventory_only, out_prefix, c
     base_inputs = instance["comsol_inputs"]
     outputs = instance["comsol_outputs"]
     report_items = instance.get("report_outputs", [])
-    unit_map = _unit_map(base_inputs)
+    # Merged unit map (comsol_inputs + design_space-declared units); refuses the run
+    # if any swept parameter has no declared unit, instead of silently dropping it.
+    unit_map = _checked_unit_map(instance)
 
     sources = _sources_single(instance)              # {name: {model_file, result_csv}}
     default_source = instance.get("default_source")
@@ -969,7 +1043,8 @@ def _sweep_row(idx, params, report_vals, result, label_map):
 def _save_results(rows, pilot, instance_dir, out_prefix):
     """SINGLE-RUN output: a NEW timestamped JSON + clean vertical Excel (never
     overwrites a previous run)."""
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    # microseconds (_%f) so two runs in the SAME second don't overwrite each other
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     prefix = out_prefix or os.path.join(instance_dir, f"{pilot}_SCES_results_{stamp}")
     with open(prefix + ".json", "w", encoding="utf-8") as fh:
         json.dump([r["_result"] for r in rows], fh, indent=2, ensure_ascii=False, default=str)
@@ -984,84 +1059,193 @@ def _save_results(rows, pilot, instance_dir, out_prefix):
 
 
 def _write_results_excel(results, path, pilot):
-    """Clean vertical single-run Excel: one result per column, bold title + section
-    headers, 'label [unit]' on the left. Matches the other pilots' single-run look."""
+    """Three-tab SCES results workbook (D3.3 output format):
+      1. Metadata             - the full FAIR header, including the D3.3 fields
+                                functional_unit, system_boundary, exclusions and
+                                validation_status, plus a Status row.
+      2. Environmental impacts- the LCIA categories with their units.
+      3. Circularity indicators- the applicable ISO 59020 indicators.
+    One value column per result, so a multi-scenario / multi-batch run lands side
+    by side. Column labels use the scenario when there is more than one result."""
     import openpyxl
-    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
 
-    ncols = len(results)
+    FONT = "Arial"
+    hdr_fill = PatternFill("solid", fgColor="1F4E5F")
+    hdr_font = Font(name=FONT, bold=True, color="FFFFFF", size=11)
+    sect_fill = PatternFill("solid", fgColor="D9E1E5")
+    sect_font = Font(name=FONT, bold=True, size=10, color="1F4E5F")
+    base = Font(name=FONT, size=10)
+    bold = Font(name=FONT, size=10, bold=True)
+    note_font = Font(name=FONT, size=9, italic=True, color="7A7A7A")
+    thin = Side(style="thin", color="BBBBBB")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    topa = Alignment(vertical="top")
+    wrap = Alignment(wrap_text=True, vertical="top")
+
+    CODE_NAMES = {
+        "%REUI": "Reused input share", "%RECI": "Recycled input share",
+        "%RENI": "Renewable input share", "LT_IND": "Lifetime index",
+        "%REUO": "Reused output share", "%RECO": "Recycled output share",
+        "%RENO": "Bio-recirculated output share", "P_REN": "Renewable energy share",
+        "%WCS": "Water from circular sources", "%WDQ": "Discharge quality share",
+        "R_WRR": "Water reuse ratio", "MP": "Material productivity",
+        "RII": "Resource intensity index", "I_EI": "Energy intensity",
+        "I_WI": "Water intensity",
+    }
+
+    results = list(results or [])
+    n = len(results)
+    ncol = max(n, 1)
+
+    def meta_of(i):
+        return (results[i].get("metadata", {}) or {}) if i < n else {}
+
+    def col_label(j):
+        scen = meta_of(j).get("scenario")
+        if n > 1 and scen:
+            return str(scen)
+        return "Value" if n <= 1 else "Value {}".format(j + 1)
+
+    def as_text(v):
+        if isinstance(v, (list, tuple)):
+            return "; ".join(str(x) for x in v)
+        if isinstance(v, dict):
+            return "; ".join("{}: {}".format(k, vv) for k, vv in v.items())
+        return "" if v is None else v
+
+    def ru_text(m):
+        ru = m.get("functional_unit") or {}
+        if not ru:
+            return ""
+        return "{} {} {}".format(ru.get("amount"), ru.get("unit") or "",
+                                 ru.get("reference_product") or "").strip()
+
     wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "LCA result"
-    title_font = Font(bold=True, size=13)
-    sec_font = Font(bold=True, color="FFFFFF")
-    sec_fill = PatternFill("solid", fgColor="4472C4")
-    lbl_font = Font(bold=True)
-    hdr_fill = PatternFill("solid", fgColor="D9E1F2")
-    left = Alignment(horizontal="left")
-    state = {"r": 1}
 
-    def title(txt):
-        c = ws.cell(state["r"], 1, txt); c.font = title_font; state["r"] += 2
+    # ---------------- Sheet 1: Metadata ----------------
+    ws = wb.create_sheet("Metadata")
+    ws.cell(1, 1, "SCES result - FAIR metadata header").font = Font(name=FONT, bold=True, size=13, color="1F4E5F")
+    ws.cell(2, 1, "Pilot: {}".format(pilot)).font = note_font
+    for j, lab in enumerate(["Field"] + [col_label(j) for j in range(ncol)], 1):
+        c = ws.cell(4, j, lab); c.fill = hdr_fill; c.font = hdr_font; c.border = border; c.alignment = wrap
 
-    def header_row():
-        ws.cell(state["r"], 1, "").fill = hdr_fill
-        for j in range(2, ncols + 2):
-            lbl = "Value" if ncols == 1 else "Value {}".format(j - 1)
-            c = ws.cell(state["r"], j, lbl); c.font = lbl_font; c.fill = hdr_fill
-        state["r"] += 1
+    layout = [
+        ("S", "Findable / Interoperable - project identity"),
+        ("project", None), ("grant_agreement", None), ("keywords", None),
+        ("S", "Interoperable - data nature, tool, version"),
+        ("data_type", None), ("validation_status", None), ("tool", None),
+        ("tool_version", None), ("tool_reference", None), ("dataset_version", None),
+        ("S", "Accessible / Reusable"),
+        ("access", None), ("license", None),
+        ("S", "Assessment definition"),
+        ("functional_unit", "ru"), ("system_boundary", None), ("exclusions", None),
+        ("lcia_method", None), ("ecoinvent_version", None), ("system_model", None),
+        ("S", "Run / provenance"),
+        ("brightway_project", None), ("brightway_versions", None), ("lci_model", None),
+        ("batch_id", None), ("status", "status"), ("scenario", None), ("month", None),
+        ("provenance", None), ("generated_utc", None),
+    ]
+    r = 5
+    for field, kind in layout:
+        if field == "S":
+            ws.cell(r, 1, kind)
+            ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=ncol + 1)
+            for c in range(1, ncol + 2):
+                ws.cell(r, c).fill = sect_fill; ws.cell(r, c).border = border
+            ws.cell(r, 1).font = sect_font
+        else:
+            ws.cell(r, 1, field).font = bold
+            for j in range(ncol):
+                m = meta_of(j)
+                if kind == "ru":
+                    val = ru_text(m)
+                elif kind == "status":
+                    val = m.get("status") or "ok"
+                else:
+                    val = as_text(m.get(field, ""))
+                if field == "scenario" and (val == "" or val is None):
+                    val = "-"
+                cell = ws.cell(r, 2 + j, val); cell.font = base; cell.alignment = wrap
+            for c in range(1, ncol + 2):
+                ws.cell(r, c).border = border
+        r += 1
+    ws.column_dimensions["A"].width = 22
+    for j in range(ncol):
+        ws.column_dimensions[get_column_letter(2 + j)].width = 52
+    ws.freeze_panes = "B5"
 
-    def section(txt):
-        c = ws.cell(state["r"], 1, txt); c.font = sec_font; c.fill = sec_fill
-        for j in range(2, ncols + 2):
-            ws.cell(state["r"], j, "").fill = sec_fill
-        state["r"] += 1
+    # ---------------- Sheet 2: Environmental impacts ----------------
+    # pick the first result that actually carries impacts (a skipped batch has none)
+    first = next((r for r in results if isinstance(r, dict) and r.get("impacts")),
+                 (results[0] if n else {}))
+    iu = (first.get("units", {}) or {}).get("impacts", {}) or {}
+    method = meta_of(0).get("lcia_method", "")
+    wi = wb.create_sheet("Environmental impacts")
+    wi.cell(1, 1, "Environmental impacts - {}".format(method or "LCIA")).font = Font(name=FONT, bold=True, size=13, color="1F4E5F")
+    wi.cell(2, 1, "Per {}  |  pilot: {}".format(ru_text(meta_of(0)) or "functional unit", pilot)).font = note_font
+    for j, lab in enumerate(["Impact category", "Unit"] + [col_label(j) for j in range(ncol)], 1):
+        c = wi.cell(4, j, lab); c.fill = hdr_fill; c.font = hdr_font; c.border = border; c.alignment = wrap
+    r = 5
+    for key in (first.get("impacts", {}) or {}).keys():
+        wi.cell(r, 1, key).font = base
+        wi.cell(r, 2, iu.get(key)).font = base
+        for j in range(ncol):
+            v = (results[j].get("impacts", {}) if j < n else {}).get(key)
+            c = wi.cell(r, 3 + j, v); c.font = base
+            if isinstance(v, (int, float)):
+                c.number_format = "0.000E+00"
+        for c in range(1, ncol + 3):
+            wi.cell(r, c).border = border; wi.cell(r, c).alignment = topa
+        r += 1
+    wi.column_dimensions["A"].width = 34; wi.column_dimensions["B"].width = 15
+    for j in range(ncol):
+        wi.column_dimensions[get_column_letter(3 + j)].width = 18
+    wi.freeze_panes = "C5"
 
-    def metric(label, unit, values):
-        lab = "{} [{}]".format(label, unit) if unit else label
-        c = ws.cell(state["r"], 1, lab); c.font = lbl_font; c.alignment = left
-        for j, val in enumerate(values, 2):
-            ws.cell(state["r"], j, val).alignment = left
-        state["r"] += 1
+    # ---------------- Sheet 3: Circularity indicators ----------------
+    cu = (first.get("units", {}) or {}).get("ce", {}) or {}
+    wc = wb.create_sheet("Circularity indicators")
+    wc.cell(1, 1, "Circularity indicators - ISO 59020:2024").font = Font(name=FONT, bold=True, size=13, color="1F4E5F")
+    wc.cell(2, 1, "Per {}  |  applicable indicators only".format(ru_text(meta_of(0)) or "functional unit")).font = note_font
+    for j, lab in enumerate(["Code", "Indicator", "Unit"] + [col_label(j) for j in range(ncol)], 1):
+        c = wc.cell(4, j, lab); c.fill = hdr_fill; c.font = hdr_font; c.border = border; c.alignment = wrap
+    r = 5
+    for code in (first.get("ce", {}) or {}).keys():
+        wc.cell(r, 1, code).font = bold
+        wc.cell(r, 2, CODE_NAMES.get(code, "")).font = base
+        wc.cell(r, 3, cu.get(code)).font = base
+        for j in range(ncol):
+            v = (results[j].get("ce", {}) if j < n else {}).get(code)
+            c = wc.cell(r, 4 + j, v); c.font = base
+            if isinstance(v, (int, float)):
+                c.number_format = "#,##0.000"
+        for c in range(1, ncol + 4):
+            wc.cell(r, c).border = border; wc.cell(r, c).alignment = topa
+        r += 1
+    nc = first.get("ce_not_computed") or []
+    if nc:
+        txt = "ce_not_computed: " + "; ".join("{} ({})".format(d.get("code"), d.get("reason")) for d in nc)
+    else:
+        txt = "ce_not_computed: (none) - all applicable indicators had the required inputs."
+    wc.cell(r + 1, 1, txt).font = note_font
+    wc.merge_cells(start_row=r + 1, start_column=1, end_row=r + 1, end_column=ncol + 3)
+    wc.column_dimensions["A"].width = 10; wc.column_dimensions["B"].width = 26; wc.column_dimensions["C"].width = 14
+    for j in range(ncol):
+        wc.column_dimensions[get_column_letter(4 + j)].width = 16
+    wc.freeze_panes = "D5"
 
-    def fu_str(res):
-        fu = res.get("metadata", {}).get("functional_unit", {})
-        return "{} {} of {}".format(fu.get("amount", ""), fu.get("unit", ""),
-                                    fu.get("reference_product", "")).strip()
-
-    method = ""
-    if results:
-        method = results[0].get("metadata", {}).get("lcia_method", "") or ""
-
-    title("SCES results — {}".format(pilot))
-    header_row()
-    section("Run info")
-    metric("Functional unit", "", [fu_str(r) for r in results])
-    metric("LCIA method", "", [r.get("metadata", {}).get("lcia_method", "") for r in results])
-    metric("Generated", "", [datetime.now().strftime("%Y-%m-%d %H:%M")] * ncols)
-
-    impact_units = results[0].get("units", {}).get("impacts", {}) if results else {}
-    section("Impacts ({})".format(method or "LCIA"))
-    for k in (results[0].get("impacts", {}) if results else {}):
-        metric(k, impact_units.get(k, ""), [r.get("impacts", {}).get(k) for r in results])
-
-    ce_units = results[0].get("units", {}).get("ce", {}) if results else {}
-    if results and results[0].get("ce"):
-        section("Circular-economy indicators (ISO 59020)")
-        for k in results[0].get("ce", {}):
-            metric(k, ce_units.get(k, ""), [r.get("ce", {}).get(k) for r in results])
-
-    ws.column_dimensions["A"].width = 46
-    for j in range(2, ncols + 2):
-        ws.column_dimensions[openpyxl.utils.get_column_letter(j)].width = 20
+    if "Sheet" in wb.sheetnames:
+        wb.remove(wb["Sheet"])
     wb.save(path)
-
 
 def _save_sweep(rows, results, failures, pilot, instance_dir, out_prefix, method=""):
     """SWEEP output: the SCES results Excel (a flat 'Results' sheet, one row per
     design point: swept params + energy/water + impacts + CE) and a JSON list of
     every point's full LCA result. Named like the other pilots' SCES results."""
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    # microseconds (_%f) so two runs in the SAME second don't overwrite each other
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     prefix = out_prefix or os.path.join(instance_dir, f"{pilot}_SCES_results_{stamp}")
     with open(prefix + ".json", "w", encoding="utf-8") as fh:
         json.dump({"results": results, "failures": failures}, fh, indent=2,
@@ -1069,37 +1253,132 @@ def _save_sweep(rows, results, failures, pilot, instance_dir, out_prefix, method
     log.info("Wrote %s.json (%d result(s), %d failure(s))",
              os.path.basename(prefix), len(results), len(failures))
     try:
-        _write_sweep_excel(rows, prefix + ".xlsx", pilot, method, n_fail=len(failures))
+        _write_sweep_excel(rows, prefix + ".xlsx", pilot, method, results, n_fail=len(failures))
         log.info("Wrote %s.xlsx", os.path.basename(prefix))
     except ImportError:
         log.warning("openpyxl not available - skipped Excel output (JSON still written).")
 
 
-def _write_sweep_excel(rows, path, pilot, method, n_fail=0):
-    """SCES results for a design-space sweep: a single flat 'Results' sheet (one row
-    per design point — swept parameters, report columns, LCIA impacts, CE
-    indicators). No README tab. Columns are built in first-appearance
-    order, so the impact block adapts to the active method (EF v3.1 = 16, ReCiPe = 18).
+def _fair_metadata_sheet(wb, results, pilot, point_count=None):
+    """Create a 'Metadata' sheet from the FAIR header shared by a result set.
+    Fields identical across all points show their value; fields that differ
+    (e.g. month, batch_id, scenario, status in a sweep) show '(varies per point)'.
+    Returns the sheet."""
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    FONT = "Arial"
+    hdr_fill = PatternFill("solid", fgColor="1F4E5F"); hdr_font = Font(name=FONT, bold=True, color="FFFFFF", size=11)
+    sect_fill = PatternFill("solid", fgColor="D9E1E5"); sect_font = Font(name=FONT, bold=True, size=10, color="1F4E5F")
+    base = Font(name=FONT, size=10); bold = Font(name=FONT, size=10, bold=True)
+    note_font = Font(name=FONT, size=9, italic=True, color="7A7A7A")
+    thin = Side(style="thin", color="BBBBBB"); border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    wrap = Alignment(wrap_text=True, vertical="top")
 
-    Styling is LOADER-SAFE: the header stays on row 1 and the columns are unchanged,
-    so a reader (pandas header=0, or any downstream loader) still works; only
-    the appearance is dressed up (coloured header, column widths, number formats,
-    banded rows, thin borders, frozen header + Case column, autofilter)."""
+    metas = [(r.get("metadata", {}) or {}) for r in (results or []) if isinstance(r, dict)]
+
+    def as_text(v):
+        if isinstance(v, (list, tuple)): return "; ".join(str(x) for x in v)
+        if isinstance(v, dict): return "; ".join("{}: {}".format(k, vv) for k, vv in v.items())
+        return "" if v is None else v
+
+    def ru_text(m):
+        ru = m.get("functional_unit") or {}
+        if not ru: return ""
+        return "{} {} {}".format(ru.get("amount"), ru.get("unit") or "", ru.get("reference_product") or "").strip()
+
+    def shared(field, kind=None):
+        def one(m):
+            if kind == "ru": return ru_text(m)
+            if kind == "status": return m.get("status") or "ok"
+            return as_text(m.get(field, ""))
+        vals = [one(m) for m in metas]
+        if not vals: return ""
+        if len(set(str(v) for v in vals)) == 1: return vals[0]
+        return "(varies per point - see other tabs)"
+
+    ws = wb.create_sheet("Metadata")
+    ws.cell(1, 1, "SCES sweep result - FAIR metadata header").font = Font(name=FONT, bold=True, size=13, color="1F4E5F")
+    sub = "Pilot: {}".format(pilot)
+    if point_count is not None:
+        sub += "  |  {} design point(s); swept parameters vary per point (see the other tabs)".format(point_count)
+    ws.cell(2, 1, sub).font = note_font
+    for j, lab in enumerate(["Field", "Value"], 1):
+        c = ws.cell(4, j, lab); c.fill = hdr_fill; c.font = hdr_font; c.border = border; c.alignment = wrap
+
+    layout = [
+        ("S", "Findable / Interoperable - project identity"),
+        ("project", None), ("grant_agreement", None), ("keywords", None),
+        ("S", "Interoperable - data nature, tool, version"),
+        ("data_type", None), ("validation_status", None), ("tool", None),
+        ("tool_version", None), ("tool_reference", None), ("dataset_version", None),
+        ("S", "Accessible / Reusable"),
+        ("access", None), ("license", None),
+        ("S", "Assessment definition"),
+        ("functional_unit", "ru"), ("system_boundary", None), ("exclusions", None),
+        ("lcia_method", None), ("ecoinvent_version", None), ("system_model", None),
+        ("S", "Run / provenance"),
+        ("brightway_project", None), ("brightway_versions", None), ("lci_model", None),
+        ("batch_id", None), ("status", "status"), ("scenario", None), ("month", None), ("provenance", None),
+    ]
+    r = 5
+    for field, kind in layout:
+        if field == "S":
+            ws.cell(r, 1, kind); ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=2)
+            for c in range(1, 3): ws.cell(r, c).fill = sect_fill; ws.cell(r, c).border = border
+            ws.cell(r, 1).font = sect_font
+        else:
+            ws.cell(r, 1, field).font = bold
+            val = shared(field, kind)
+            if field == "scenario" and (val == "" or val is None): val = "-"
+            cell = ws.cell(r, 2, val); cell.font = base; cell.alignment = wrap
+            for c in range(1, 3):
+                ws.cell(r, c).border = border
+        r += 1
+    ws.column_dimensions["A"].width = 22; ws.column_dimensions["B"].width = 60
+    ws.freeze_panes = "B5"
+    return ws
+
+def _write_sweep_excel(rows, path, pilot, method, results, n_fail=0):
+    """Design-space sweep output, split across TWO tabs (both one row per point):
+       * 'Environmental impacts'  - Case + swept parameters/report columns + the
+                                     LCIA impact columns.
+       * 'Circularity indicators' - the SAME Case + parameters/report columns + the
+                                     ISO 59020 CE columns.
+    The identifying columns (Case, swept parameters, report outputs) repeat on both
+    tabs so every design point stays traceable. Header on row 1, columns unchanged,
+    so a downstream loader (pandas header=0) still works per sheet. Styling matches
+    the previous single 'Results' sheet (coloured header, banded rows, borders,
+    number formats, frozen header + Case column, autofilter)."""
     import openpyxl
     from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
     from openpyxl.utils import get_column_letter
 
+    # full header list in first-appearance order (as built before)
     headers = []
     for r in rows:
         for k in r:
             if k not in headers:
                 headers.append(k)
 
-    wb = openpyxl.Workbook()
+    # classify columns using the ACTUAL results (robust; no name-guessing).
+    # impact headers are formatted exactly as _sweep_row builds them: "name (unit)".
+    impact_set = []
+    for res in (results or []):
+        if not isinstance(res, dict):
+            continue
+        iu = (res.get("units", {}) or {}).get("impacts", {}) or {}
+        for k in (res.get("impacts", {}) or {}):
+            h = "{} ({})".format(k, iu.get(k)) if iu.get(k) else k
+            if h not in impact_set:
+                impact_set.append(h)
+    ce_headers = [h for h in headers if h.startswith("CE:")]
+    impact_headers = [h for h in headers if h in impact_set]
+    id_headers = [h for h in headers if h not in impact_set and not h.startswith("CE:")]
 
-    # --- Results sheet FIRST (this is what the user opens on) ---
-    ws = wb.active
-    ws.title = "Results"
+    env_cols = id_headers + impact_headers
+    circ_cols = id_headers + ce_headers
+
+    wb = openpyxl.Workbook()
+    _fair_metadata_sheet(wb, results, pilot, point_count=len(rows))
     hdr_font = Font(bold=True, color="FFFFFF", size=10)
     hdr_fill = PatternFill("solid", fgColor="305496")
     hdr_align = Alignment(wrap_text=True, vertical="center", horizontal="center")
@@ -1107,51 +1386,47 @@ def _write_sweep_excel(rows, path, pilot, method, n_fail=0):
     thin = Side(style="thin", color="D0D0D0")
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
 
-    # header row (row 1 — unchanged position, just styled)
-    for j, h in enumerate(headers, 1):
-        c = ws.cell(row=1, column=j, value=h)
-        c.font = hdr_font
-        c.fill = hdr_fill
-        c.alignment = hdr_align
-        c.border = border
-    ws.row_dimensions[1].height = 42
+    def write_sheet(title, cols):
+        ws = wb.create_sheet(title=title[:31])
+        for j, h in enumerate(cols, 1):
+            c = ws.cell(row=1, column=j, value=h)
+            c.font = hdr_font; c.fill = hdr_fill; c.alignment = hdr_align; c.border = border
+        ws.row_dimensions[1].height = 42
+        for i, r in enumerate(rows, 2):
+            banded = (i % 2 == 0)
+            for j, h in enumerate(cols, 1):
+                v = r.get(h)
+                c = ws.cell(row=i, column=j, value=v)
+                c.border = border
+                if banded:
+                    c.fill = band_fill
+                if isinstance(v, bool):
+                    pass
+                elif isinstance(v, int) and h == "Case":
+                    c.number_format = "0"
+                elif isinstance(v, (int, float)):
+                    av = abs(v)
+                    c.number_format = ("0.000E+00" if (av != 0 and (av < 1e-3 or av >= 1e5))
+                                       else "0.0000")
+        for j, h in enumerate(cols, 1):
+            L = get_column_letter(j)
+            if h == "Case":
+                ws.column_dimensions[L].width = 7
+            elif h.startswith("CE:"):
+                ws.column_dimensions[L].width = 14
+            elif "(" in h:
+                ws.column_dimensions[L].width = 16
+            else:
+                ws.column_dimensions[L].width = 20
+        ws.freeze_panes = "B2"
+        if cols and rows:
+            ws.auto_filter.ref = "A1:{}{}".format(get_column_letter(len(cols)), len(rows) + 1)
+        return ws
 
-    # data rows: banded fill, borders, per-cell number format
-    for i, r in enumerate(rows, 2):
-        banded = (i % 2 == 0)
-        for j, h in enumerate(headers, 1):
-            v = r.get(h)
-            c = ws.cell(row=i, column=j, value=v)
-            c.border = border
-            if banded:
-                c.fill = band_fill
-            if isinstance(v, bool):
-                pass
-            elif isinstance(v, int) and h == "Case":
-                c.number_format = "0"
-            elif isinstance(v, (int, float)):
-                av = abs(v)
-                c.number_format = ("0.000E+00" if (av != 0 and (av < 1e-3 or av >= 1e5))
-                                   else "0.0000")
-
-    # column widths by column kind
-    for j, h in enumerate(headers, 1):
-        L = get_column_letter(j)
-        if h == "Case":
-            ws.column_dimensions[L].width = 7
-        elif h.startswith("CE:"):
-            ws.column_dimensions[L].width = 14
-        elif "(" in h:           # a unit-bearing swept-parameter column
-            ws.column_dimensions[L].width = 16
-        else:                    # impact-category columns
-            ws.column_dimensions[L].width = 20
-
-    # freeze the header AND the Case column; autofilter over the whole table
-    ws.freeze_panes = "B2"
-    if headers and rows:
-        ws.auto_filter.ref = "A1:{}{}".format(get_column_letter(len(headers)), len(rows) + 1)
-
-    # Only the 'Results' sheet is written — no README tab.
+    write_sheet("Environmental impacts", env_cols)
+    write_sheet("Circularity indicators", circ_cols)
+    if "Sheet" in wb.sheetnames:
+        wb.remove(wb["Sheet"])
     wb.save(path)
 
 

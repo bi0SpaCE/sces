@@ -72,6 +72,15 @@
           ],
           "description": "D1.5 controlled vocabulary for the dataset type (LCA results = 'model-output')."
         },
+        "validation_status": {
+          "type": "string",
+          "enum": [
+            "illustrative",
+            "representative",
+            "validated"
+          ],
+          "description": "Maturity of the underlying data behind the result: 'illustrative' = placeholder/example data (the default when omitted); 'representative' = realistic but not plant-verified; 'validated' = verified against plant measurements. Written into the result metadata header."
+        },
         "license": {
           "type": "string",
           "description": "Data licence for the output dataset; open datasets default to CC-BY-4.0.",
@@ -95,6 +104,23 @@
         "tool_reference": {
           "type": "string",
           "description": "Reference/DOI of the SCES dataset on Zenodo."
+        }
+      }
+    },
+    "batch": {
+      "type": "object",
+      "description": "OPTIONAL. Ties this COMSOL result to a production batch for the Digital Product Passport (finding 3.4). When absent, the result carries no batch identity (unchanged behaviour).",
+      "additionalProperties": false,
+      "properties": {
+        "batch_id": {
+          "type": "string",
+          "description": "Unique identifier of the production batch this result belongs to (e.g. the Batch DT / MES lot number)."
+        },
+        "month": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Optional UTC calendar month (1-12) of the batch, when the pilot's background depends on it."
         }
       }
     },
@@ -578,7 +604,11 @@
               },
               "comsol_param": {
                 "type": "string",
-                "description": "COMSOL parameter to set directly (must match a comsol_inputs[].comsol_param, so its unit token is known); omit for a driver-only parameter."
+                "description": "COMSOL parameter to set directly; omit for a driver-only parameter. Its unit must be known: either list the same comsol_param in comsol_inputs, or give a 'unit' here. Otherwise the connector refuses the run (finding 3.5 - a dropped unit makes COMSOL read SI base units)."
+              },
+              "unit": {
+                "type": "string",
+                "description": "OPTIONAL COMSOL unit token for this parameter (e.g. 'RPM', 'K'), used when the parameter is NOT also declared in comsol_inputs. Use '' for a dimensionless parameter."
               },
               "values": {
                 "type": "array",
@@ -620,6 +650,10 @@
               },
               "target": {
                 "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "description": "OPTIONAL COMSOL unit token for the target parameter, used when comsol_param is NOT declared in comsol_inputs. Use '' for a dimensionless parameter."
               }
             }
           }
@@ -640,6 +674,10 @@
               },
               "formula": {
                 "type": "string"
+              },
+              "unit": {
+                "type": "string",
+                "description": "OPTIONAL COMSOL unit token for the derived parameter, used when comsol_param is NOT declared in comsol_inputs. Use '' for a dimensionless parameter."
               }
             }
           }

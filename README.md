@@ -32,11 +32,11 @@ and is documented in its own repository.
 
 1. [What SCES is for](#what-sces-is-for)
 2. [Repository layout](#repository-layout)
-3. [Quick start: the offline self-test](#quick-start-the-offline-self-test)
+3. [Quick start](#quick-start)
 4. [Running SCES](#running-sces)
 5. [Inputs: the JSON instance and schema](#inputs-the-json-instance-and-schema)
 6. [Outputs: the result](#outputs-the-result)
-7. [How SCES works](#how-sces-works)
+7. [SCES architecture](#sces-architecture)
 8. [Pilots](#pilots)
 9. [Examples and reference checks](#examples-and-reference-checks)
 10. [Adding a new pilot or connector](#adding-a-new-pilot-or-connector)
@@ -95,28 +95,49 @@ results) are **not** stored in this repository — they are deposited on Zenodo.
 │   ├── README.md · requirements.txt · SOFTWARE_VERSIONS.md
 │   └── example-bioplastic/       README → Zenodo deposit
 │
-└── sces-data/                    connector for data-driven (measured) pilots
-    ├── sces-data-connector.py
-    ├── schema-data.json
-    ├── README.md · requirements.txt · SOFTWARE_VERSIONS.md
-    └── example-beverage/         README → Zenodo deposit
+├── sces-data/                    connector for data-driven (measured) pilots
+│   ├── sces-data-connector.py
+│   ├── schema-data.json
+│   ├── README.md · requirements.txt · SOFTWARE_VERSIONS.md
+│   └── example-beverage/         README → Zenodo deposit
+│
+└── tests/                        offline smoke tests (pytest), no ecoinvent/Aspen/COMSOL
+    ├── test_pipeline.py          drives the whole pipeline through a toy pilot
+    ├── conftest.py               and checks the results against known values
+    ├── README.md
+    └── fixtures/                 toy instance, stub LCI model, toy background setup
 ```
 
 The pilot life cycle inventory (LCI) model referenced by each instance's `run.lci_model` (e.g. `lci-model-paperboard`) resides within the same Zenodo deposit as the populated instance; the connector resolves and imports this model from the local instance directory at runtime.
 
-## Quick start: the offline self-test
+## Quick start
 
-Both the Aspen and COMSOL connectors include an offline self-test suite that validates extraction, grouping, and inventory logic using predefined mock inputs, enabling verification of the data pipeline **without active Aspen, COMSOL, or Brightway dependencies**. Execution requires a reference instance archived within the pilot's Zenodo deposit (see the `example-*/README.md`).
+The quickest check needs **nothing external** — no ecoinvent, no Aspen, no COMSOL, no Zenodo download.
+From the repository root, run the offline test suite:
+
+```bash
+pip install -r requirements.txt
+pip install pytest
+pytest
+```
+
+It drives the whole pipeline — the three connectors and the assessment engine — through a tiny toy pilot
+and checks the results against known values, including a hand-checked climate-change figure. The first run
+builds a small offline Brightway2 project (about a minute) and later runs are fast. See
+[`tests/README.md`](tests/README.md) for details. This is the recommended way to confirm a working setup.
+
+For a check closer to a real simulator run, the Aspen and COMSOL connectors each also have an offline
+self-test that exercises the extraction, grouping and inventory logic with canned values, so the plumbing
+can be checked **without Aspen, without COMSOL and without a Brightway project**. The self-test needs an
+example instance, which lives in the pilot's Zenodo deposit (see the `example-*/README.md`).
 
 ```bash
 python -m venv sces-env
 source sces-env/bin/activate          # Windows: sces-env\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-# download a pilot's Zenodo deposit (see sces-aspen/example-paperboard/README.md),
-# place its files in the corresponding example directory, and run from that directory:
-cd sces-aspen/example-paperboard
-python ../sces-aspen-connector.py paperboard-example.json --self-test
+# download a pilot's Zenodo deposit (see sces-aspen/example-paperboard/README.md), then:
+python sces-aspen/sces-aspen-connector.py paperboard-example.json --self-test
 ```
 
 The self-test opens a stand-in session that returns fixed node values, runs the extraction and the
@@ -278,8 +299,9 @@ SCES runs on **Python 3.10** (CPU only). The exact tested versions are pinned in
 pip install -r requirements.txt
 ```
 
-See [`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md) for the full environment, the process simulators
-(Aspen Plus, COMSOL) and the background database.
+Running the offline test suite additionally needs `pytest` (`pip install pytest`); it is a test-only
+dependency and is not required to run SCES. See [`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md) for the full
+environment, the process simulators (Aspen Plus, COMSOL) and the background database.
 
 ## Limits and correct use
 
@@ -292,7 +314,9 @@ See [`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md) for the full environment, the
 - **ecoinvent is not included** and must be installed into the user's own Brightway2 project (see Licence).
 - The **Batch Digital Twin interface** is specified but **not yet implemented**; it is the intended mode
   of integration, not a working component of this release.
-- The assessment boundary is **cradle-to-gate**; outflow-side circularity indicators are out of scope.
+- The foreground is modelled **gate-to-gate**, with upstream inputs included through the background
+  database (to be extended to a full cradle-to-gate foreground); outflow-side circularity indicators are
+  out of scope.
 
 ## How to cite
 
@@ -300,6 +324,9 @@ Please cite the deliverable and, once minted, the SCES dataset:
 
 > Pitsios M. & Ramanujan D. (2026). bi0SpaCE Sustainability and Circularity Estimation Service: D3.3 Data-driven
   LCA & CE modelling framework. `https://cordis.europa.eu/project/id/101182453/results`. 
+
+Each pilot's worked example (filled instance, LCI model and reference result) is deposited separately on
+Zenodo; see the relevant `sces-*/example-*/README.md` for its citation and DOI.
 
 The circular economy indicators follow:
 

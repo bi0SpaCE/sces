@@ -59,13 +59,5 @@ The deposit contains:
    To perform connector validation without COMSOL or Brightway, add `--self-test`.
 
 **Prerequisites:** COMSOL Multiphysics with `comsolbatch` (batch licence),
-Python 3.12, the connector requirements (`pip install -r ../requirements.txt`),
+Python 3.10, the connector requirements (`pip install -r ../requirements.txt`),
 and the Brightway project above.
-
-## Version pairing
-
-- Connector / schema: `sces` repository tag `<fill in — e.g. v1.0>`.
-- Example data: Zenodo version `<fill in — e.g. v1.0>`.
-
-Reproduce with a matching code tag and Zenodo version; mixing a newer connector
-with an older instance is not guaranteed to run.

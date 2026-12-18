@@ -86,7 +86,7 @@ steps.
 
 ## Prerequisites
 
-- **Python 3.12** and the packages in `requirements.txt` (`pandas` is required —
+- **Python 3.10** and the packages in `requirements.txt` (`pandas` is required —
   it loads the batch data). The connector is pure Python and runs on any OS.
 - **A Brightway2 project** with `biosphere3`, an ecoinvent background and the
   LCIA methods imported — initial setup in `../lca/README.md`.

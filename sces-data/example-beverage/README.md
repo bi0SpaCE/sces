@@ -54,13 +54,5 @@ The deposit contains:
    `Beverage producer_SCES_results_*.json` and `.xlsx`.
    To see the raw inventories without the LCA, add `--inventory-only`.
 
-**Prerequisites:** Python 3.12, the connector requirements
+**Prerequisites:** Python 3.10, the connector requirements
 (`pip install -r ../requirements.txt`), and the Brightway project above.
-
-## Version pairing
-
-- Connector / schema: `sces` repository tag `<fill in — e.g. v1.0>`.
-- Example data: Zenodo version `<fill in — e.g. v1.0>`.
-
-Reproduce with a matching code tag and Zenodo version; mixing a newer connector
-with an older instance is not guaranteed to run.

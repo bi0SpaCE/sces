@@ -102,6 +102,15 @@
           ],
           "description": "D1.5 controlled vocabulary for the dataset type (LCA results = 'model-output')."
         },
+        "validation_status": {
+          "type": "string",
+          "enum": [
+            "illustrative",
+            "representative",
+            "validated"
+          ],
+          "description": "Maturity of the underlying data behind the result: 'illustrative' = placeholder/example data (the default when omitted); 'representative' = realistic but not plant-verified; 'validated' = verified against plant measurements. Written into the result metadata header."
+        },
         "license": {
           "type": "string",
           "description": "Data licence for the output dataset; open datasets default to CC-BY-4.0.",
@@ -277,15 +286,16 @@
             "type": "number"
           },
           "unit": {
-            "type": "string"
+            "type": "string",
+            "description": "Unit of 'value'. It decides whether the value is converted when batch.input_basis = 'per_batch': only a per-batch AMOUNT (a cumulative quantity: mass kg/g/t, energy kWh/MWh/MJ/GJ, moles mol/kmol, volume L/m3/Nm3) is divided by the batch duration to get the per-hour rate. A value that is already a RATE (anything with '/', e.g. kg/h, mol/s, or a power/frequency unit kW/MW/RPM/Hz) or a SETPOINT (temperature, pressure, %, '-', dimensionless) is passed through UNCHANGED. An unrecognised unit is left unchanged and logged. For a 'per_hour' run (and every design-space sweep) nothing is divided, whatever the unit."
           },
           "min": {
             "type": "number",
-            "description": "Optional lower bound; the connector rejects a value below it (pilot-specific)."
+            "description": "Optional lower bound; the connector rejects a value below it (pilot-specific). Checked against the value AS WRITTEN here (the per-batch value for a per_batch run), BEFORE any division by the batch duration."
           },
           "max": {
             "type": "number",
-            "description": "Optional upper bound; the connector rejects a value above it (pilot-specific)."
+            "description": "Optional upper bound; the connector rejects a value above it (pilot-specific). Checked against the value AS WRITTEN here (the per-batch value for a per_batch run), BEFORE any division by the batch duration."
           },
           "allowed": {
             "type": "array",
@@ -349,7 +359,7 @@
     },
     "ce_indicators": {
       "type": "array",
-      "description": "Circular-economy indicators (ISO 59020:2024) to compute, and whether each applies to this pilot. The enum is the full ISO 59020 CORE set (normative Annex A / Table 3, 13 indicators) plus the two Annex-B additional process-level indicators used in bi0SpaCE (D3.2 Table 14). Resource inflows: %REUI (A.2.2), %RECI (A.2.3), %RENI (A.2.4). Resource outflows: LT_IND (A.3.2 avg lifetime vs industry), %REUO (A.3.3), %RECO (A.3.4), %RENO (A.3.5). Energy: P_REN (A.4.2). Water: %WCS (A.5.2 water from circular sources), %WDQ (A.5.3 water discharged meeting quality), R_WRR (A.5.4 water reuse ratio). Economic: MP (A.6.2 material productivity), RII (A.6.3 resource intensity index). Additional (Annex B): I_EI (energy intensity), I_WI (water intensity). A pilot sets applicable:true only for the ones it actually computes; under the pilots' cradle-to-gate boundary the resource-outflow indicators, %REUI, the economic indicators and A.3.2 lifetime are out of scope and left applicable:false.",
+      "description": "Circular-economy indicators (ISO 59020:2024) to compute, and whether each applies to this pilot. The enum is the full ISO 59020 CORE set (normative Annex A / Table 3, 13 indicators) plus the two Annex-B additional process-level indicators used in bi0SpaCE (D3.2 Table 14). Resource inflows: %REUI (A.2.2), %RECI (A.2.3), %RENI (A.2.4). Resource outflows: LT_IND (A.3.2 avg lifetime vs industry), %REUO (A.3.3), %RECO (A.3.4), %RENO (A.3.5). Energy: P_REN (A.4.2). Water: %WCS (A.5.2 water from circular sources), %WDQ (A.5.3 water discharged meeting quality), R_WRR (A.5.4 water reuse ratio). Economic: MP (A.6.2 material productivity), RII (A.6.3 resource intensity index). Additional (Annex B): I_EI (energy intensity), I_WI (water intensity). A pilot sets applicable:true only for the ones it actually computes; under the pilots' gate-to-gate boundary the resource-outflow indicators, %REUI, the economic indicators and A.3.2 lifetime are out of scope and left applicable:false.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -463,6 +473,10 @@
             "properties": {
               "parameter": {
                 "type": "string"
+              },
+              "label": {
+                "type": "string",
+                "description": "OPTIONAL pretty column header for this parameter in the design-space sweep output (e.g. 'Screw speed (RPM)'). Falls back to the parameter name."
               },
               "aspen_path": {
                 "type": "string",
