@@ -1,54 +1,79 @@
-# SCES smoke tests
+# SCES test suite
 
-Fast, **offline** tests of the generic SCES machinery — the three connectors
-(`sces-data`, `sces-aspen`, `sces-comsol`) and the shared `lca/lca-compute.py`.
-They run through a tiny **toy pilot**, so they need **no ecoinvent licence and no
-Aspen/COMSOL**. Their job is to catch regressions when the code changes.
+This directory contains fast, **offline** regression tests for the generic SCES
+pipeline: the three connectors (`sces-data`, `sces-aspen`, `sces-comsol`) and the
+shared `lca/lca-compute.py` assessment engine. The tests use a small toy pilot
+and therefore do not require an ecoinvent licence, Aspen Plus, or COMSOL. They
+are intended to detect regressions in schema validation, inventory construction,
+assessment, and connector behaviour.
 
 ## Requirements
 
-- `brightway2` (the `bw2_env` environment), plus `pytest`, `jsonschema`, `pandas`,
-  `openpyxl`.
+- Python and the dependencies listed in the repository requirements files.
+- Brightway2, preferably in the `bw2_env` environment.
+- `pytest`, `jsonschema`, `pandas`, and `openpyxl`.
 
 ```bash
-pip install pytest        # the others come with the connectors' requirements
+# From the repository root, activate the environment used for Brightway2.
+conda activate bw2_env
+
+python -m pip install -r requirements.txt
+python -m pip install pytest
 ```
 
 ## Run
 
-From the repository root:
+Run the complete test suite from the repository root:
 
 ```bash
 pytest
 ```
 
-The **first run** builds a small offline Brightway2 project called `toy_LCA`
-(`bw2setup` + a 4-activity toy background) — about a minute. Later runs reuse it and
-are fast. The toy project is separate from the pilot projects and never touches
+To run only the tests in this directory:
+
+```bash
+pytest tests
+```
+
+On the **first run**, the suite creates a small offline Brightway2 project called
+`toy_LCA` using `bw2setup` and a four-activity toy background. This may take
+approximately one minute. Later runs reuse the project and should complete more
+quickly. The toy project is separate from the pilot projects and does not modify
 them.
 
-## What's covered
+The test summary reports passed, failed, and skipped tests. A failure generally
+indicates a regression or an incomplete local setup; skipped tests should be
+reviewed to confirm that an optional dependency or environment-specific check is
+the reason.
+
+## Coverage
 
 - **Schema validation** of the toy instances.
-- **Data pipeline end-to-end**: 2 batches × 2 scenarios, with the climate-change
-  result hand-checked at `0.12954 kg CO2-eq` and the CE indicators (I_EI, I_WI,
-  P_REN) checked.
-- **The report's fixes**: a batch with zero production is recorded as *skipped*;
-  applicable-but-missing CE indicators appear in `ce_not_computed`; a project with
-  no impact methods raises instead of writing empty results; the result header
-  carries the real pilot label, SCES version, Brightway versions and provenance.
+- **Data pipeline end to end**: two batches and two scenarios, including a
+  hand-checked climate-change result of `0.12954 kg CO2-eq` and the CE
+  indicators `I_EI`, `I_WI`, and `P_REN`.
+- **Error handling and metadata**: zero-production batches are recorded as
+  *skipped*; applicable-but-missing CE indicators appear in `ce_not_computed`;
+  a project with no impact methods raises an error instead of writing empty
+  results; and the result header carries the pilot label, SCES version, Brightway
+  versions, and provenance.
 - **Aspen**: only per-batch amounts are divided by duration (a 500 kW rate stays
   500); bounds are checked on the per-batch value; the design-space sweep columns
   are generic (no hard-coded pilot columns).
 - **COMSOL**: a non-numeric CSV cell is rejected; a swept parameter with no unit is
   refused; the optional batch id/month block is read.
 
-## What's NOT covered (by design)
+## Out of scope
 
-The four **real** pilots (paperboard, boiler, bioplastic, beverage) need ecoinvent
-and Aspen/COMSOL, so they can't run here or in CI. Run those by hand from each
-pilot's Zenodo deposit (see the `example-*/README.md` files) on a machine that has
-the licences.
+The four **real** pilots (paperboard, boiler, bioplastic, and beverage) require
+licensed ecoinvent data and, for the Aspen and COMSOL cases, the corresponding
+commercial software. They are not exercised by this offline suite or in CI.
+Execute those pilot examples separately from their Zenodo deposits, as described
+in the relevant `example-*/README.md` files, on a machine with the required
+licences.
+
+This suite does not validate licensed software integrations, real pilot data,
+production-scale performance, or numerical results from the pilot deposits.
 
 ## Layout
 
@@ -62,6 +87,6 @@ tests/
     ├── toy-edge.json
     ├── lci-model-toy.py
     ├── make-toy-project.py
-    ├── aspen-selftest.json    # connector --self-test inputs (Aspen / COMSOL)
+    ├── aspen-selftest.json    # Aspen connector --self-test input
     └── comsol-selftest.json
 ```
